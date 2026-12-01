@@ -2074,6 +2074,10 @@ public class ServerGUI extends JFrame {
         instance.setVisible(true);
     }
 
+    public void clearLogs() {
+        logsArea.setText("Servidor iniciado na porta " + Connect.PORT + "\n");
+    }
+
     private static final int MAX_LOG_LINES = 5000;
 
     public static void log(String message) {

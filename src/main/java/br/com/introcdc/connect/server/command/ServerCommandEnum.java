@@ -21,6 +21,7 @@ public enum ServerCommandEnum {
     SERVER_CONTROL(ServerCommandServerControl.class),
 
     // Info
+    CLEAR(ServerCommandClear.class),
     DESELECT(ServerCommandDeselect.class),
     DUPLICATE(ServerCommandDuplicate.class),
     HELP(ServerCommandHelp.class),
