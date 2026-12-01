@@ -50,17 +50,20 @@ public class ClientCommandEncryptFile extends ClientCommand {
             return;
         }
 
-        String[] args = input.split(" ", 3);
         boolean isDecrypt = command.equalsIgnoreCase("decrypt");
+        boolean isFolder = input.startsWith("folder ");
+        String remaining = isFolder ? input.substring(7) : input;
 
-        if (args[0].equalsIgnoreCase("folder")) {
-            if (args.length < 3) {
-                msg("Uso: " + command + " folder <pasta> <senha>");
-                return;
-            }
-            String folderPath = args[1];
-            String password = args[2];
-            File folder = resolveFile(folderPath);
+        int lastSpace = remaining.lastIndexOf(' ');
+        if (lastSpace <= 0) {
+            msg("Uso: " + command + (isFolder ? " folder" : "") + " <" + (isFolder ? "pasta" : "arquivo") + "> <senha>");
+            return;
+        }
+        String targetPath = remaining.substring(0, lastSpace);
+        String password = remaining.substring(lastSpace + 1);
+
+        if (isFolder) {
+            File folder = resolveFile(targetPath);
             if (!folder.exists() || !folder.isDirectory()) {
                 msg("Pasta não encontrada: " + folder.getAbsolutePath());
                 return;
@@ -84,13 +87,7 @@ public class ClientCommandEncryptFile extends ClientCommand {
             return;
         }
 
-        if (args.length < 2) {
-            msg("Uso: " + command + " <arquivo> <senha>");
-            return;
-        }
-
-        String filePath = args[0];
-        String password = args[1];
+        String filePath = targetPath;
         File file = resolveFile(filePath);
 
         if (!file.exists()) {
