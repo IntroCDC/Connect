@@ -29,8 +29,15 @@ public class ConnectClient {
         return () -> {
             try {
                 runnable.run();
-            } catch (Exception exception) {
-                exception(exception);
+            } catch (Throwable throwable) {
+                try {
+                    if (throwable instanceof Exception) {
+                        exception((Exception) throwable);
+                    } else {
+                        msg("Erro fatal na task: " + throwable.getClass().getName() + " - " + throwable.getMessage());
+                    }
+                } catch (Throwable ignored) {
+                }
             }
         };
     }
@@ -85,7 +92,6 @@ public class ConnectClient {
                 long delay = Math.min(5000L * (1L << Math.min(attempt, 5)), 60000);
                 long jitter = (long) (delay * 0.3 * Math.random());
                 Thread.sleep(delay + jitter);
-                System.gc();
             } catch (Exception ignored) {
             }
         }
@@ -158,14 +164,24 @@ public class ConnectClient {
         try {
             String serverMessage;
             while ((serverMessage = reader.readLine()) != null) {
-                serverMessage = CryptoUtil.decrypt(serverMessage);
-                if (LOCAL_DEBUG) {
-                    Connect.log("Recebido: " + serverMessage);
+                try {
+                    serverMessage = CryptoUtil.decrypt(serverMessage);
+                    if (LOCAL_DEBUG) {
+                        Connect.log("Recebido: " + serverMessage);
+                    }
+                    ClientCommand.handleCommand(serverMessage);
+                } catch (Throwable throwable) {
+                    try {
+                        msg("Erro ao processar mensagem do servidor (" + throwable.getMessage() + ")");
+                        if (throwable instanceof Exception) {
+                            exception((Exception) throwable);
+                        }
+                    } catch (Throwable ignored) {
+                    }
                 }
-                ClientCommand.handleCommand(serverMessage);
             }
         } catch (Exception exception) {
-            msg("Ocorreu um erro no processamento da mensagem do servidor (" + exception.getMessage() + ")");
+            msg("Erro na conexão com o servidor (" + exception.getMessage() + ")");
             exception(exception);
         } finally {
             CONNECTION_START = 0;

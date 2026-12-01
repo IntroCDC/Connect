@@ -4,14 +4,11 @@ package br.com.introcdc.connect.client.commands.info;
  */
 
 import br.com.introcdc.connect.client.command.ClientCommand;
+import br.com.introcdc.connect.client.components.ClientControlComponents;
 import br.com.introcdc.connect.client.components.ClientFileComponents;
 import com.github.sarxos.webcam.Webcam;
-import com.sun.jna.Native;
-import com.sun.jna.Structure;
 import com.sun.jna.platform.win32.Advapi32Util;
-import com.sun.jna.platform.win32.WinNT;
 import com.sun.jna.platform.win32.WinReg;
-import com.sun.jna.win32.StdCallLibrary;
 import oshi.SystemInfo;
 import oshi.hardware.*;
 import oshi.software.os.OperatingSystem;
@@ -19,8 +16,6 @@ import oshi.util.FormatUtil;
 
 import javax.swing.filechooser.FileSystemView;
 import java.io.File;
-import java.util.Arrays;
-import java.util.List;
 
 public class ClientCommandInfo extends ClientCommand {
 
@@ -34,98 +29,154 @@ public class ClientCommandInfo extends ClientCommand {
     }
 
     public String getPCInfo() {
+        StringBuilder sb = new StringBuilder("> " + System.getProperty("user.name") + " - ");
+
+        // 1. Sistema Operacional (básico - sem OSHI)
+        sb.append(System.getProperty("os.name")).append(" ")
+                .append(System.getProperty("os.version")).append(" (")
+                .append(System.getProperty("os.arch")).append(")");
+        sb.append("\nPasta atual: ").append(new File(ClientFileComponents.FOLDER).getAbsolutePath());
+
+        // 2. SO detalhado via OSHI
+        SystemInfo si = null;
         try {
-            StringBuilder stringBuilder = new StringBuilder("> " + System.getProperty("user.name") + " - ");
-            SystemInfo si = new SystemInfo();
+            si = ClientControlComponents.getSystemInfo();
             OperatingSystem os = si.getOperatingSystem();
-            stringBuilder.append(os.getFamily()).append(" ").append(os.getVersionInfo().getVersion()).append(" (").append(os.getManufacturer()).append(")");
-            stringBuilder.append("\nPasta atual: ").append(new File(ClientFileComponents.FOLDER).getAbsolutePath());
-            stringBuilder.append("\nProcessos: ").append(os.getProcessCount()).append(" - Sessões: ").append(os.getSessions().size());
-            stringBuilder.append("\nBoot: ").append(ClientFileComponents.toDate(os.getSystemBootTime() * 1000L)).append(" - ").append(ClientFileComponents.toTime(os.getSystemUptime()));
+            sb.append("\nProcessos: ").append(os.getProcessCount()).append(" - Sessões: ").append(os.getSessions().size());
+            sb.append("\nBoot: ").append(ClientFileComponents.toDate(os.getSystemBootTime() * 1000L)).append(" - ").append(ClientFileComponents.toTime(os.getSystemUptime()));
+        } catch (Throwable t) {
+            sb.append("\nProcessos: N/A (").append(t.getMessage()).append(")");
+        }
 
+        // 3. Processador
+        try {
             String processorName = getProcessorName();
-            CentralProcessor cpu = si.getHardware().getProcessor();
-            long[] oldTicks = cpu.getSystemCpuLoadTicks();
-            try { Thread.sleep(500); } catch (Exception ignored) {}
-            double cpuUsage = cpu.getSystemCpuLoadBetweenTicks(oldTicks) * 100.0;
-            stringBuilder.append("\nProcessador: ").append(processorName).append(" (").append(String.format("%.2f", cpuUsage)).append("%) | ").append(cpu.getPhysicalProcessorCount()).append("/").append(cpu.getLogicalProcessorCount()).append(" | ").append(FormatUtil.formatHertz(cpu.getMaxFreq()));
-
-            GlobalMemory memory = si.getHardware().getMemory();
-            java.util.List<PhysicalMemory> physicalMemories = si.getHardware().getMemory().getPhysicalMemory();
-            double ramUsagePercent = ((double) (memory.getTotal() - memory.getAvailable()) / memory.getTotal()) * 100.0;
-            stringBuilder.append("\nMemória: ").append(FormatUtil.formatBytes(memory.getTotal() - memory.getAvailable())).append(" / ").append(FormatUtil.formatBytes(memory.getTotal())).append(" (").append(String.format("%.2f", ramUsagePercent)).append("%) (").append(physicalMemories.size()).append(")\n - ");
-            for (PhysicalMemory physicalMemory : physicalMemories) {
-                stringBuilder.append(FormatUtil.formatBytes(physicalMemory.getCapacity())).append(" (").append(physicalMemory.getMemoryType()).append(") ");
+            sb.append("\nProcessador: ").append(processorName);
+            if (si != null) {
+                CentralProcessor cpu = si.getHardware().getProcessor();
+                long[] oldTicks = cpu.getSystemCpuLoadTicks();
+                try {
+                    Thread.sleep(500);
+                } catch (Exception ignored) {
+                }
+                double cpuUsage = cpu.getSystemCpuLoadBetweenTicks(oldTicks) * 100.0;
+                sb.append(" (").append(String.format("%.2f", cpuUsage)).append("%) | ")
+                        .append(cpu.getPhysicalProcessorCount()).append("/").append(cpu.getLogicalProcessorCount())
+                        .append(" | ").append(FormatUtil.formatHertz(cpu.getMaxFreq()));
             }
+        } catch (Throwable t) {
+            sb.append("\nProcessador: N/A (").append(t.getMessage()).append(")");
+        }
 
-            Runtime runtime = Runtime.getRuntime();
-            stringBuilder.append("\nRAM: ").append(FormatUtil.formatBytes(runtime.totalMemory() - runtime.freeMemory())).append("/").append(FormatUtil.formatBytes(runtime.totalMemory()))
-                    .append(" | ").append(FormatUtil.formatBytes(runtime.freeMemory())).append("/").append(FormatUtil.formatBytes(runtime.maxMemory()));
-
-            stringBuilder.append("\n\nMonitores: ").append(si.getHardware().getDisplays().size()).append(" - Webcams: ").append(Webcam.getWebcams().size());
-            java.util.List<GraphicsCard> graphicsCards = si.getHardware().getGraphicsCards();
-            stringBuilder.append("\nPlacas Gráficas: ").append(graphicsCards.size());
-            for (GraphicsCard graphicsCard : graphicsCards) {
-                stringBuilder.append("\n ").append(graphicsCard.getVendor()).append(" ").append(graphicsCard.getName()).append(" (").append(FormatUtil.formatBytes(graphicsCard.getVRam())).append(" VRAM)");
+        // 4. Memória física (OSHI)
+        try {
+            if (si != null) {
+                GlobalMemory memory = si.getHardware().getMemory();
+                java.util.List<PhysicalMemory> physicalMemories = memory.getPhysicalMemory();
+                double ramUsagePercent = ((double) (memory.getTotal() - memory.getAvailable()) / memory.getTotal()) * 100.0;
+                sb.append("\nMemória: ").append(FormatUtil.formatBytes(memory.getTotal() - memory.getAvailable()))
+                        .append(" / ").append(FormatUtil.formatBytes(memory.getTotal()))
+                        .append(" (").append(String.format("%.2f", ramUsagePercent)).append("%) (").append(physicalMemories.size()).append(")\n - ");
+                for (PhysicalMemory physicalMemory : physicalMemories) {
+                    sb.append(FormatUtil.formatBytes(physicalMemory.getCapacity())).append(" (").append(physicalMemory.getMemoryType()).append(") ");
+                }
             }
+        } catch (Throwable t) {
+            sb.append("\nMemória: N/A (").append(t.getMessage()).append(")");
+        }
 
+        // 5. RAM da JVM (nunca falha)
+        Runtime runtime = Runtime.getRuntime();
+        sb.append("\nJVM RAM: ").append(FormatUtil.formatBytes(runtime.totalMemory() - runtime.freeMemory())).append("/").append(FormatUtil.formatBytes(runtime.totalMemory()))
+                .append(" | ").append(FormatUtil.formatBytes(runtime.freeMemory())).append("/").append(FormatUtil.formatBytes(runtime.maxMemory()));
+
+        sb.append("\nJava: ").append(System.getProperty("java.runtime.name")).append(" ")
+                .append(System.getProperty("java.version")).append(" (").append(System.getProperty("java.vendor")).append(")");
+
+        // 6. Monitores e Webcams
+        try {
+            int displays = 0;
+            if (si != null) {
+                displays = si.getHardware().getDisplays().size();
+            }
+            int webcamCount = 0;
+            try {
+                webcamCount = Webcam.getWebcams().size();
+            } catch (Throwable ignored) {
+            }
+            sb.append("\n\nMonitores: ").append(displays).append(" - Webcams: ").append(webcamCount);
+        } catch (Throwable t) {
+            sb.append("\n\nMonitores/Webcams: N/A");
+        }
+
+        // 7. GPU
+        try {
+            if (si != null) {
+                java.util.List<GraphicsCard> graphicsCards = si.getHardware().getGraphicsCards();
+                sb.append("\nPlacas Gráficas: ").append(graphicsCards.size());
+                for (GraphicsCard graphicsCard : graphicsCards) {
+                    sb.append("\n ").append(graphicsCard.getVendor()).append(" ").append(graphicsCard.getName())
+                            .append(" (").append(FormatUtil.formatBytes(graphicsCard.getVRam())).append(" VRAM)");
+                }
+            }
+        } catch (Throwable t) {
+            sb.append("\nPlacas Gráficas: N/A (").append(t.getMessage()).append(")");
+        }
+
+        // 8. Armazenamento
+        try {
             File[] roots = File.listRoots();
             if (roots != null && roots.length > 0) {
                 FileSystemView fsv = FileSystemView.getFileSystemView();
-                stringBuilder.append("\n\nArmazenamentos: ");
+                sb.append("\n\nArmazenamentos: ");
                 for (File root : roots) {
                     String displayName = fsv.getSystemDisplayName(root);
-                    stringBuilder.append(displayName.isEmpty() ? root.getAbsolutePath() : displayName).append(" ");
+                    sb.append(displayName.isEmpty() ? root.getAbsolutePath() : displayName).append(" ");
                 }
-            } else {
-                stringBuilder.append("\n");
             }
-            java.util.List<HWDiskStore> diskStores = si.getHardware().getDiskStores();
-            stringBuilder.append("\nDiscos: ").append(diskStores.size()).append(" discos");
-            for (HWDiskStore disk : diskStores) {
-                stringBuilder.append("\n ").append(disk.getModel()).append(" / ").append(FormatUtil.formatBytes(disk.getSize()));
-            }
-
-            stringBuilder.append("\n\nInterfaces de Audio: ").append(si.getHardware().getSoundCards().size());
-            stringBuilder.append("\nInterfaces USB: ").append(si.getHardware().getUsbDevices(true).size()).append("/").append(si.getHardware().getUsbDevices(false).size());
-            return stringBuilder.toString();
-        } catch (Exception exception) {
-            msg("Ocorreu um erro ao identificar as informações do computador, exibindo informações básicas... (" + exception.getMessage() + ")");
-            exception(exception);
+        } catch (Throwable t) {
+            sb.append("\n\nArmazenamentos: N/A");
         }
-        return getPCInfoSimple();
-    }
 
-    public String getPCInfoSimple() {
-        StringBuilder sb = new StringBuilder();
-        sb.append("> Cliente: ").append(System.getProperty("user.name")).append("\n");
-        sb.append("Pasta atual: ").append(new File(ClientFileComponents.FOLDER).getAbsolutePath()).append("\n");
-        sb.append("Sistema Operacional: ")
-                .append(System.getProperty("os.name")).append(" ")
-                .append(System.getProperty("os.version")).append(" (")
-                .append(System.getProperty("os.arch")).append(")\n");
+        // 9. Discos (OSHI)
+        try {
+            if (si != null) {
+                java.util.List<HWDiskStore> diskStores = si.getHardware().getDiskStores();
+                sb.append("\nDiscos: ").append(diskStores.size()).append(" discos");
+                for (HWDiskStore disk : diskStores) {
+                    sb.append("\n ").append(disk.getModel()).append(" / ").append(FormatUtil.formatBytes(disk.getSize()));
+                }
+            }
+        } catch (Throwable t) {
+            sb.append("\nDiscos: N/A (").append(t.getMessage()).append(")");
+        }
 
-        sb.append("Java: ")
-                .append(System.getProperty("java.runtime.name")).append(" ")
-                .append(System.getProperty("java.version")).append(" (")
-                .append(System.getProperty("java.vendor")).append(")\n");
+        // 10. Audio e USB
+        try {
+            if (si != null) {
+                sb.append("\n\nInterfaces de Audio: ").append(si.getHardware().getSoundCards().size());
+                sb.append("\nInterfaces USB: ").append(si.getHardware().getUsbDevices(true).size())
+                        .append("/").append(si.getHardware().getUsbDevices(false).size());
+            }
+        } catch (Throwable t) {
+            sb.append("\n\nAudio/USB: N/A (").append(t.getMessage()).append(")");
+        }
 
-        Runtime runtime = Runtime.getRuntime();
-        sb.append("\nRAM: ").append(FormatUtil.formatBytes(runtime.totalMemory() - runtime.freeMemory())).append("/").append(FormatUtil.formatBytes(runtime.totalMemory()))
-                .append(" | ").append(FormatUtil.formatBytes(runtime.freeMemory())).append("/").append(FormatUtil.formatBytes(runtime.maxMemory()));
         return sb.toString();
     }
 
 
-
     public static String getProcessorName() {
-        return Advapi32Util.registryGetStringValue(
-                WinReg.HKEY_LOCAL_MACHINE,
-                "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0",
-                "ProcessorNameString"
-        );
+        try {
+            return Advapi32Util.registryGetStringValue(
+                    WinReg.HKEY_LOCAL_MACHINE,
+                    "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0",
+                    "ProcessorNameString"
+            );
+        } catch (Throwable t) {
+            return System.getenv("PROCESSOR_IDENTIFIER") != null ? System.getenv("PROCESSOR_IDENTIFIER") : "Desconhecido";
+        }
     }
-
 
 
 }

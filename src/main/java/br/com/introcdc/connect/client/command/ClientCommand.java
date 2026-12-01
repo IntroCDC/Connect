@@ -36,9 +36,14 @@ public abstract class ClientCommand {
         if (ClientCommandEnum.getCommandMap().containsKey(command)) {
             try {
                 ClientCommandEnum.getCommandMap().get(command).execute(command, inputString);
-            } catch (Exception exception) {
-                ConnectClient.msg("Ocorreu um erro ao executar o comando '" + input + "'! (" + exception.getMessage() + ")");
-                ConnectClient.exception(exception);
+            } catch (Throwable throwable) {
+                try {
+                    ConnectClient.msg("Ocorreu um erro ao executar o comando '" + input + "'! (" + throwable.getMessage() + ")");
+                    if (throwable instanceof Exception) {
+                        ConnectClient.exception((Exception) throwable);
+                    }
+                } catch (Throwable ignored) {
+                }
             }
             return;
         }

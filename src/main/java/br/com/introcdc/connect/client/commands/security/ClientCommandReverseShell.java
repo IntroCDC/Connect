@@ -164,9 +164,13 @@ public class ClientCommandReverseShell extends ClientCommand {
                 }
             }).start();
 
-            process.waitFor(30, TimeUnit.SECONDS);
+            if (!process.waitFor(30, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                msg("[Shell] Processo encerrado por timeout (30s)");
+            }
         } catch (Exception e) {
             msg("Erro ao executar: " + e.getMessage());
         }
     }
+
 }

@@ -25,6 +25,17 @@ public class ClientControlComponents {
     // Control Variables
     public static Robot ROBOT_INSTANCE;
     public static boolean ROBOT = true;
+    private static volatile SystemInfo SYSTEM_INFO;
+
+    public static SystemInfo getSystemInfo() {
+        if (SYSTEM_INFO == null) {
+            try {
+                SYSTEM_INFO = new SystemInfo();
+            } catch (Throwable ignored) {
+            }
+        }
+        return SYSTEM_INFO;
+    }
 
     public static void startUpdater() {
         ConnectClient.EXECUTOR.scheduleAtFixedRate(ConnectClient.runnable(ClientControlComponents::sendBasicInfo), 1, 30, TimeUnit.SECONDS);
@@ -34,16 +45,22 @@ public class ClientControlComponents {
         int displays = 0;
         int webcams = 0;
         try {
-            SystemInfo si = new SystemInfo();
-            displays = si.getHardware().getDisplays().size();
-        } catch (Exception ignored) {}
+            SystemInfo si = getSystemInfo();
+            if (si != null) displays = si.getHardware().getDisplays().size();
+        } catch (Throwable ignored) {
+        }
         try {
             webcams = Webcam.getWebcams().size();
-        } catch (Exception ignored) {}
+        } catch (Throwable ignored) {
+        }
+        String window = "";
         try {
-            ConnectClient.msg("updateinfo " + displays + " " + webcams + " " + getActiveWindowTitle());
-        } catch (Exception ignored) {
-            ConnectClient.msg("updateinfo 0 0 " + getActiveWindowTitle());
+            window = getActiveWindowTitle();
+        } catch (Throwable ignored) {
+        }
+        try {
+            ConnectClient.msg("updateinfo " + displays + " " + webcams + " " + window);
+        } catch (Throwable ignored) {
         }
     }
 
@@ -140,10 +157,14 @@ public class ClientControlComponents {
     }
 
     public static String getActiveWindowTitle() {
-        char[] buffer = new char[1024];
-        WinDef.HWND hwnd = User32.INSTANCE.GetForegroundWindow();
-        User32.INSTANCE.GetWindowText(hwnd, buffer, buffer.length);
-        return Native.toString(buffer).trim();
+        try {
+            char[] buffer = new char[1024];
+            WinDef.HWND hwnd = User32.INSTANCE.GetForegroundWindow();
+            User32.INSTANCE.GetWindowText(hwnd, buffer, buffer.length);
+            return Native.toString(buffer).trim();
+        } catch (Throwable throwable) {
+            return "";
+        }
     }
 
 }

@@ -53,7 +53,9 @@ public class ClientFileComponents {
         if (!target.exists()) {
             target.mkdirs();
         }
-        for (String file : source.list()) {
+        String[] files = source.list();
+        if (files == null) return;
+        for (String file : files) {
             copy(new File(source, file), new File(target, file));
         }
     }
@@ -74,7 +76,9 @@ public class ClientFileComponents {
     }
 
     public static void readFolder(File folder, Map<String, String> files, String base, String fullBase) {
-        for (File file : folder.listFiles()) {
+        File[] list = folder.listFiles();
+        if (list == null) return;
+        for (File file : list) {
             if (file.isDirectory()) {
                 readFolder(file, files, base + "/" + file.getName(), fullBase);
             } else {

@@ -9,6 +9,9 @@ import br.com.introcdc.connect.server.ConnectServer;
 import com.github.sarxos.webcam.Webcam;
 
 import java.io.*;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.util.Enumeration;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -48,12 +51,14 @@ public class Connect {
 
     public static boolean saveJar(File jarFile, String ip) {
         try {
+            new File("connect").mkdirs();
             File newJar = new File("connect/Connect.jar");
             try (ZipInputStream zis = new ZipInputStream(new FileInputStream(jarFile));
                  ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(newJar))) {
 
                 ZipEntry entry;
                 while ((entry = zis.getNextEntry()) != null) {
+                    if (entry.getName().equals("ip.txt")) continue;
                     zos.putNextEntry(new ZipEntry(entry.getName()));
                     if (!entry.isDirectory()) {
                         byte[] buffer = new byte[1024];
@@ -65,9 +70,8 @@ public class Connect {
                     zos.closeEntry();
                 }
 
-                String newFileName = "ip.txt";
-                zos.putNextEntry(new ZipEntry(newFileName));
-                zos.write(ip.getBytes());
+                zos.putNextEntry(new ZipEntry("ip.txt"));
+                zos.write(StringObfuscator.e(ip).getBytes());
                 zos.closeEntry();
             }
             return true;
@@ -82,7 +86,11 @@ public class Connect {
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(is))) {
                     String line;
                     while ((line = reader.readLine()) != null) {
-                        return line;
+                        try {
+                            return StringObfuscator.d(line);
+                        } catch (Exception e) {
+                            return line;
+                        }
                     }
                 }
             }
@@ -97,5 +105,24 @@ public class Connect {
 
     public static int DELAY = 100;
     public static TimeUnit DELAY_TYPE = TimeUnit.MILLISECONDS;
+
+    public static String getLocalNetworkIP() {
+        try {
+            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+            while (interfaces.hasMoreElements()) {
+                NetworkInterface ni = interfaces.nextElement();
+                if (ni.isLoopback() || !ni.isUp()) continue;
+                Enumeration<InetAddress> addresses = ni.getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    InetAddress addr = addresses.nextElement();
+                    if (addr instanceof java.net.Inet4Address && !addr.isLoopbackAddress()) {
+                        return addr.getHostAddress();
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return IP;
+    }
 
 }

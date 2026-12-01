@@ -38,27 +38,28 @@ public class ClientCommandProcess extends ClientCommand {
 
                 Process process = processBuilder.start();
 
-                BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(process.getInputStream()));
-                BufferedReader errorReader = new BufferedReader(new InputStreamReader(process.getErrorStream()));
-
-                String line;
                 msg("Executando comando: " + inputInfo + " em " + ClientFileComponents.FOLDER + " (#" + id + ")");
                 ClientProcessComponents.PROCESS_MAP.put(id, process);
                 ClientProcessComponents.WRITER_MAP.put(id, new PrintWriter(process.getOutputStream()));
                 ClientProcessComponents.LOG_PROCESS.add(id);
                 ClientProcessComponents.PROCESS_LIST.put(id, inputInfo + " - " + ClientFileComponents.FOLDER);
-                while ((line = bufferedReader.readLine()) != null) {
-                    if (ClientProcessComponents.LOG_PROCESS.contains(id)) {
-                        msg(line);
-                    }
-                }
+                try (BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(process.getInputStream()));
+                     BufferedReader errorReader = new BufferedReader(new InputStreamReader(process.getErrorStream()))) {
 
-                if (ClientProcessComponents.LOG_PROCESS.contains(id)) {
-                    msg("Erros (se houver):");
-                }
-                while ((line = errorReader.readLine()) != null) {
+                    String line;
+                    while ((line = bufferedReader.readLine()) != null) {
+                        if (ClientProcessComponents.LOG_PROCESS.contains(id)) {
+                            msg(line);
+                        }
+                    }
+
                     if (ClientProcessComponents.LOG_PROCESS.contains(id)) {
-                        msg(line);
+                        msg("Erros (se houver):");
+                    }
+                    while ((line = errorReader.readLine()) != null) {
+                        if (ClientProcessComponents.LOG_PROCESS.contains(id)) {
+                            msg(line);
+                        }
                     }
                 }
 

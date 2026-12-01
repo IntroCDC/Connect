@@ -6,6 +6,7 @@ package br.com.introcdc.connect.server.connection;
 public class SocketKeepAlive implements Runnable {
 
     private final ClientHandler handler;
+    private volatile boolean alive = true;
 
     public SocketKeepAlive(ClientHandler handler) {
         this.handler = handler;
@@ -15,10 +16,13 @@ public class SocketKeepAlive implements Runnable {
         return handler;
     }
 
+    public void stop() {
+        alive = false;
+    }
+
     @Override
     public void run() {
-        while (handler != null && handler.getClientSocket() != null
-                && handler.getClientSocket().isConnected()
+        while (alive && handler != null && handler.getClientSocket() != null
                 && !handler.getClientSocket().isClosed()) {
             handler.send("ignore");
             try {

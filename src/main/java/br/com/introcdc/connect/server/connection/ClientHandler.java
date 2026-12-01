@@ -68,6 +68,11 @@ public class ClientHandler implements Runnable {
 
     private BufferedImage screenImage;
     private BufferedImage webcamImage;
+    private volatile SocketKeepAlive keepAlive;
+
+    public void setKeepAlive(SocketKeepAlive keepAlive) {
+        this.keepAlive = keepAlive;
+    }
 
     public BlockingQueue<java.net.Socket> iconWebcamSockets = new LinkedBlockingQueue<>();
     public BlockingQueue<java.net.Socket> iconScreenSockets = new LinkedBlockingQueue<>();
@@ -115,13 +120,33 @@ public class ClientHandler implements Runnable {
         return clientKey;
     }
 
-    public String getOs() { return os; }
-    public String getLocation() { return location; }
-    public long getPing() { return ping; }
-    public int getScreens() { return screens; }
-    public int getWebcams() { return webcams; }
-    public String getActiveWindow() { return activeWindow; }
-    public String getInstallDate() { return installDate; }
+    public String getOs() {
+        return os;
+    }
+
+    public String getLocation() {
+        return location;
+    }
+
+    public long getPing() {
+        return ping;
+    }
+
+    public int getScreens() {
+        return screens;
+    }
+
+    public int getWebcams() {
+        return webcams;
+    }
+
+    public String getActiveWindow() {
+        return activeWindow;
+    }
+
+    public String getInstallDate() {
+        return installDate;
+    }
 
     public void send(String message) {
         if (message.equalsIgnoreCase("ping")) {
@@ -181,7 +206,9 @@ public class ClientHandler implements Runnable {
                         boolean first = true;
                         JLabel label = null;
                         try {
-                            try (Socket clientSocket = (webcam ? iconWebcamSockets : iconScreenSockets).take();
+                            Socket polled = (webcam ? iconWebcamSockets : iconScreenSockets).poll(30, TimeUnit.SECONDS);
+                            if (polled == null) return;
+                            try (Socket clientSocket = polled;
                                  InputStream is = clientSocket.getInputStream()) {
                                 BufferedImage receivedImage = ImageIO.read(is);
                                 new Thread(() -> {
@@ -246,7 +273,9 @@ public class ClientHandler implements Runnable {
                         InteractiveImagePanel label = null;
                         try {
                             while ((!view && ((webcam && webcamLive) || (!webcam && screenLive))) || first) {
-                                try (Socket clientSocket = view ? viewSockets.take() : (webcam ? webcamSockets.take() : screenSockets.take());
+                                Socket polledSocket = (view ? viewSockets : (webcam ? webcamSockets : screenSockets)).poll(30, TimeUnit.SECONDS);
+                                if (polledSocket == null) break;
+                                try (Socket clientSocket = polledSocket;
                                      InputStream is = clientSocket.getInputStream()) {
 
                                     if (cmd.contains("-live")) {
@@ -351,7 +380,8 @@ public class ClientHandler implements Runnable {
 
                             new Thread(() -> {
                                 try {
-                                    Socket clientSocket = fromUser ? audioUserSockets.take() : audioServerSockets.take();
+                                    Socket clientSocket = (fromUser ? audioUserSockets : audioServerSockets).poll(30, TimeUnit.SECONDS);
+                                    if (clientSocket == null) return;
                                     ConnectServer.msg(getClientInfo() + ": Transmissão de áudio estabelecida, executando...");
 
                                     try {
@@ -464,7 +494,9 @@ public class ClientHandler implements Runnable {
                     ConnectServer.msg(getClientInfo() + ": Recebendo arquivo do cliente...");
                     ConnectServer.EXECUTOR.schedule(ConnectServer.runnable(() -> new Thread(() -> {
                         try {
-                            try (Socket clientSocket = receiveFileSockets.take();
+                            Socket polledFile = receiveFileSockets.poll(60, TimeUnit.SECONDS);
+                            if (polledFile == null) return;
+                            try (Socket clientSocket = polledFile;
                                  DataInputStream dis = new DataInputStream(clientSocket.getInputStream());
                                  BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream("connect/" + dis.readUTF()))) {
 
@@ -527,7 +559,7 @@ public class ClientHandler implements Runnable {
     }
 
     public String ipLocation(String ip) {
-        if (ip.contains("127.0.0.1") || ip.startsWith("192.168.") || ip.contains("localhost")) {
+        if (isPrivateIP(ip)) {
             return "IP Local";
         }
         try {
@@ -535,6 +567,25 @@ public class ClientHandler implements Runnable {
             return ipInfo.get("city").getAsString() + "/" + ipInfo.get("regionName").getAsString() + "/" + ipInfo.get("country").getAsString();
         } catch (Exception exception) {
             return "Erro ao localizar ip: " + exception.getMessage();
+        }
+    }
+
+    private static boolean isPrivateIP(String ip) {
+        if (ip == null) return true;
+        String clean = ip.startsWith("/") ? ip.substring(1) : ip;
+        if (clean.contains("127.0.0.1") || clean.contains("localhost")
+                || clean.equals("0:0:0:0:0:0:0:1") || clean.equals("::1")) {
+            return true;
+        }
+        try {
+            java.net.InetAddress addr = java.net.InetAddress.getByName(clean);
+            return addr.isSiteLocalAddress() || addr.isLoopbackAddress() || addr.isLinkLocalAddress();
+        } catch (Exception e) {
+            return clean.startsWith("192.168.") || clean.startsWith("10.")
+                    || clean.startsWith("172.16.") || clean.startsWith("172.17.")
+                    || clean.startsWith("172.18.") || clean.startsWith("172.19.")
+                    || clean.startsWith("172.2") || clean.startsWith("172.30.")
+                    || clean.startsWith("172.31.") || clean.startsWith("fe80:");
         }
     }
 
@@ -546,7 +597,6 @@ public class ClientHandler implements Runnable {
         ConnectServer.CLIENTS.remove(getClientId());
         ServerGUI.removeClientFromTable(getClientKey());
 
-        // Remove o ID da combo na GUI
         ServerGUI.removeClient(String.valueOf(getClientId()));
 
         webcamLive = false;
@@ -554,7 +604,22 @@ public class ClientHandler implements Runnable {
         ServerAudioComponents.AUDIO_SERVER = false;
         ServerAudioComponents.AUDIO_USER = false;
 
-        // Removed socket closes
+        if (keepAlive != null) {
+            keepAlive.stop();
+        }
+
+        drainQueue(iconWebcamSockets);
+        drainQueue(iconScreenSockets);
+        drainQueue(webcamSockets);
+        drainQueue(screenSockets);
+        drainQueue(viewSockets);
+        drainQueue(audioUserSockets);
+        drainQueue(audioServerSockets);
+        drainQueue(receiveFileSockets);
+
+        screenImage = null;
+        webcamImage = null;
+
         if (clientSocket != null) {
             try {
                 clientSocket.close();
@@ -571,6 +636,17 @@ public class ClientHandler implements Runnable {
         ServerAudioComponents.generateBeep(100, 750, false);
         ServerAudioComponents.generateBeep(100, 500, false);
         ServerAudioComponents.generateBeep(100, 250, false);
+    }
+
+    private static void drainQueue(BlockingQueue<Socket> queue) {
+        java.util.List<Socket> drained = new ArrayList<>();
+        queue.drainTo(drained);
+        for (Socket s : drained) {
+            try {
+                s.close();
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     public static final AudioFormat FORMAT = new AudioFormat(44100, 16, 2, true, true);

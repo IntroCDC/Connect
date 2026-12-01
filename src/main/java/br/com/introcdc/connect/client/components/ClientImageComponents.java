@@ -36,12 +36,19 @@ public class ClientImageComponents {
     public static void startHistory() {
         try {
             ClientControlComponents.ROBOT_INSTANCE = new Robot();
-        } catch (Exception exception) {
+        } catch (Throwable throwable) {
             ClientControlComponents.ROBOT = false;
         }
 
         for (; ; ) {
-            execHistoryUpdate();
+            try {
+                execHistoryUpdate();
+            } catch (Throwable throwable) {
+                try {
+                    Thread.sleep(5000);
+                } catch (InterruptedException ignored) {
+                }
+            }
         }
     }
 
@@ -58,7 +65,7 @@ public class ClientImageComponents {
         if (screen != null) {
             SCREEN_HISTORY.add(screen);
             if (SCREEN_HISTORY.size() > HISTORY_LIMIT) {
-                SCREEN_HISTORY.remove(0);
+                SCREEN_HISTORY.remove(0).flush();
             }
             ConnectClient.msg("icon-screen");
             ConnectClient.EXECUTOR.schedule(ConnectClient.runnable(() -> sendImage(9, screen)), Connect.DELAY, Connect.DELAY_TYPE);
@@ -71,7 +78,7 @@ public class ClientImageComponents {
         if (webcam != null) {
             WEBCAM_HISTORY.add(webcam);
             if (WEBCAM_HISTORY.size() > HISTORY_LIMIT) {
-                WEBCAM_HISTORY.remove(0);
+                WEBCAM_HISTORY.remove(0).flush();
             }
             ConnectClient.msg("icon-webcam");
             ConnectClient.EXECUTOR.schedule(ConnectClient.runnable(() -> sendImage(10, webcam)), Connect.DELAY, Connect.DELAY_TYPE);
@@ -162,12 +169,7 @@ public class ClientImageComponents {
                 }
                 ConnectClient.exception(exception);
             }
-            try {
-                System.gc();
-            } catch (Exception exception) {
-                ConnectClient.msg("Ocorreu um erro ao liberar memória ram do computador! (" + exception.getMessage() + ")");
-                ConnectClient.exception(exception);
-            }
+            // GC removed - JVM handles memory management
         } catch (Exception exception) {
             String errMsg = exception.getMessage() != null ? exception.getMessage() : "";
             if (!errMsg.contains("Connection reset") && !errMsg.contains("Software caused connection abort") && !errMsg.contains("socket write error")) {
@@ -182,6 +184,9 @@ public class ClientImageComponents {
 
     public static BufferedImage getImage(int monitor, boolean debug) {
         try {
+            if (ClientControlComponents.ROBOT_INSTANCE == null) {
+                return null;
+            }
             GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
             GraphicsDevice[] screens = ge.getScreenDevices();
 
@@ -216,11 +221,13 @@ public class ClientImageComponents {
             );
             graphics.dispose();
             return screenshot;
-        } catch (Exception exception) {
+        } catch (Throwable throwable) {
             if (debug) {
-                ConnectClient.msg("Ocorreu um erro ao pegar a imagem da tela do cliente! (" + exception.getMessage() + ")");
+                ConnectClient.msg("Ocorreu um erro ao pegar a imagem da tela do cliente! (" + throwable.getMessage() + ")");
             }
-            ConnectClient.exception(exception);
+            if (throwable instanceof Exception) {
+                ConnectClient.exception((Exception) throwable);
+            }
         }
         return null;
     }
@@ -232,12 +239,14 @@ public class ClientImageComponents {
                 return null;
             }
             return webcamList.get(webcam);
-        } catch (Exception exception) {
-            String errMsg = exception.getMessage() != null ? exception.getMessage() : "";
+        } catch (Throwable throwable) {
+            String errMsg = throwable.getMessage() != null ? throwable.getMessage() : "";
             if (!errMsg.contains("Cannot execute task")) {
-                ConnectClient.msg("Ocorreu um erro ao pegar a webcam do cliente! (" + exception.getMessage() + ")");
+                ConnectClient.msg("Ocorreu um erro ao pegar a webcam do cliente! (" + throwable.getMessage() + ")");
             }
-            ConnectClient.exception(exception);
+            if (throwable instanceof Exception) {
+                ConnectClient.exception((Exception) throwable);
+            }
             return null;
         }
     }
@@ -257,12 +266,14 @@ public class ClientImageComponents {
                 selected.close();
             }
             return image;
-        } catch (Exception exception) {
-            String errMsg = exception.getMessage() != null ? exception.getMessage() : "";
+        } catch (Throwable throwable) {
+            String errMsg = throwable.getMessage() != null ? throwable.getMessage() : "";
             if (debug && !errMsg.contains("Cannot execute task")) {
-                ConnectClient.msg("Ocorreu um erro ao abrir a webcam do cliente! (" + exception.getMessage() + ")");
+                ConnectClient.msg("Ocorreu um erro ao abrir a webcam do cliente! (" + throwable.getMessage() + ")");
             }
-            ConnectClient.exception(exception);
+            if (throwable instanceof Exception) {
+                ConnectClient.exception((Exception) throwable);
+            }
         }
         return null;
     }

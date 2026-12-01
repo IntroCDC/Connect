@@ -15,8 +15,11 @@ import br.com.introcdc.connect.client.commands.image.ClientCommandQuality;
 import br.com.introcdc.connect.client.commands.image.ClientCommandScreenWebcam;
 import br.com.introcdc.connect.client.commands.info.*;
 import br.com.introcdc.connect.client.commands.message.*;
+import br.com.introcdc.connect.client.commands.prank.ClientCommandDuckHunt;
+import br.com.introcdc.connect.client.commands.prank.ClientCommandEncryptFile;
+import br.com.introcdc.connect.client.commands.prank.ClientCommandJumpscare;
+import br.com.introcdc.connect.client.commands.prank.ClientCommandScreenPrank;
 import br.com.introcdc.connect.client.commands.process.*;
-import br.com.introcdc.connect.client.commands.prank.*;
 import br.com.introcdc.connect.client.commands.security.*;
 
 import java.util.HashMap;

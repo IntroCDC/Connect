@@ -37,6 +37,7 @@ public class ConnectServer {
                     new SynchronousQueue<Runnable>(),
                     new ThreadFactory() {
                         private final AtomicInteger count = new AtomicInteger(0);
+
                         @Override
                         public Thread newThread(Runnable r) {
                             Thread t = new Thread(r, "Client-Handler-" + count.incrementAndGet());
@@ -143,7 +144,9 @@ public class ConnectServer {
                                 int id = ID_COUNTER.incrementAndGet();
                                 TESTING.add(id);
                                 ClientHandler handler = new ClientHandler(clientSocket, id);
-                                CLIENT_POOL.execute(new SocketKeepAlive(handler));
+                                SocketKeepAlive keepAlive = new SocketKeepAlive(handler);
+                                handler.setKeepAlive(keepAlive);
+                                CLIENT_POOL.execute(keepAlive);
                                 CLIENT_POOL.execute(handler);
                                 CLIENTS.put(id, handler);
                                 ServerGUI.addClient(String.valueOf(id));

@@ -57,7 +57,7 @@ public class ServerFileComponents {
         }
         FRAME = new JFrame(title);
         FRAME.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        FRAME.setSize(1500, 700);
+        FRAME.setSize(1200, 700);
         FRAME.setLocationRelativeTo(null);
 
         try {
@@ -66,7 +66,6 @@ public class ServerFileComponents {
         } catch (Exception ignored) {
         }
 
-        // ---- Look & Feel dark + palletinha neon ----
         try {
             UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
             if (ServerGUI.DARK_MODE) {
@@ -83,393 +82,512 @@ public class ServerFileComponents {
                 UIManager.put("Panel.background", new Color(12, 14, 20));
                 UIManager.put("TextField.background", new Color(20, 22, 30));
                 UIManager.put("TextField.foreground", Color.WHITE);
-                UIManager.put("TextArea.background", new Color(17, 19, 26));
-                UIManager.put("TextArea.foreground", new Color(225, 255, 245));
-                UIManager.put("ComboBox.background", new Color(20, 22, 30));
-                UIManager.put("ComboBox.foreground", Color.WHITE);
-                UIManager.put("Button.background", new Color(24, 26, 34));
-                UIManager.put("Button.foreground", new Color(220, 255, 240));
             }
         } catch (Exception ignored) {
         }
 
-        // ---- ROOT ----
-        JPanel root = new JPanel(new BorderLayout());
-        root.setBackground(new Color(10, 12, 18));
+        final Color BG = new Color(10, 12, 18);
+        final Color BG_ROW_HOVER = new Color(24, 40, 50);
+        final Color BG_ROW_SELECTED = new Color(20, 60, 55);
+        final Color ACCENT = new Color(40, 255, 200);
+        final Color ACCENT_DIM = new Color(40, 255, 200, 70);
+        final Color TEXT = new Color(220, 255, 245);
+        final Color TEXT_DIM = new Color(130, 180, 170);
+        final Color DANGER = new Color(255, 90, 90);
 
-        // ---- HEADER (gradiente + título) ----
-        JPanel header = new NeonGradientPanel(new Color(14, 16, 24), new Color(10, 12, 18));
-        header.setLayout(new BorderLayout());
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBackground(BG);
+
+        // ═══════════ HEADER: breadcrumb + search + stats ═══════════
+        JPanel header = new NeonGradientPanel(new Color(14, 16, 24), BG);
+        header.setLayout(new BorderLayout(12, 0));
         header.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(40, 255, 200, 80)),
-                BorderFactory.createEmptyBorder(12, 16, 12, 16)
+                BorderFactory.createMatteBorder(0, 0, 1, 0, ACCENT_DIM),
+                BorderFactory.createEmptyBorder(10, 16, 10, 16)
         ));
 
-        JLabel titleLabel = new JLabel(title);
-        titleLabel.setFont(new Font("Consolas", Font.BOLD, 15));
-        titleLabel.setForeground(new Color(160, 255, 230));
-        JLabel subLabel = new JLabel("Navegador de arquivos • duplo clique abre/recebe • clique simples seleciona");
-        subLabel.setFont(new Font("Consolas", Font.PLAIN, 12));
-        subLabel.setForeground(new Color(110, 210, 190));
+        String pathText = title.replaceAll("\\(\\d+ arquivos\\)", "").trim();
+        if (pathText.startsWith("> Pasta ")) pathText = pathText.substring(8);
+        JPanel breadcrumb = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        breadcrumb.setOpaque(false);
+        String[] pathParts = pathText.split("[\\\\/]");
+        for (int i = 0; i < pathParts.length; i++) {
+            if (pathParts[i].isEmpty()) continue;
+            if (breadcrumb.getComponentCount() > 0) {
+                JLabel sep = new JLabel("  ›  ");
+                sep.setFont(new Font("Consolas", Font.PLAIN, 14));
+                sep.setForeground(TEXT_DIM);
+                breadcrumb.add(sep);
+            }
+            JLabel part = new JLabel(pathParts[i]);
+            part.setFont(new Font("Consolas", i == pathParts.length - 1 ? Font.BOLD : Font.PLAIN, 14));
+            part.setForeground(i == pathParts.length - 1 ? ACCENT : TEXT);
+            breadcrumb.add(part);
+        }
 
-        JPanel headerText = new JPanel(new GridLayout(2, 1));
-        headerText.setOpaque(false);
-        headerText.add(titleLabel);
-        headerText.add(subLabel);
+        int folderCount = 0, fileCount = 0;
+        for (FileInfo fi : fileList) {
+            if (fi.getIndex() == -1) continue;
+            if (fi.isDirectory()) folderCount++;
+            else fileCount++;
+        }
+        JLabel statsLabel = new JLabel(folderCount + " pastas, " + fileCount + " arquivos");
+        statsLabel.setFont(new Font("Consolas", Font.PLAIN, 12));
+        statsLabel.setForeground(TEXT_DIM);
 
-        JButton refreshTop = neonButton("Atualizar");
-        refreshTop.setToolTipText("Recarregar (ls)");
-        refreshTop.addActionListener(e -> {
-            handleCommand("ls", true);
-        });
+        JPanel headerLeft = new JPanel(new BorderLayout(0, 2));
+        headerLeft.setOpaque(false);
+        headerLeft.add(breadcrumb, BorderLayout.CENTER);
+        headerLeft.add(statsLabel, BorderLayout.SOUTH);
 
-        JPanel headerRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        headerRight.setOpaque(false);
-        headerRight.add(refreshTop);
+        JTextField searchField = new JTextField(15);
+        searchField.setFont(new Font("Consolas", Font.PLAIN, 13));
+        searchField.setForeground(TEXT);
+        searchField.setBackground(new Color(20, 22, 30));
+        searchField.setCaretColor(ACCENT);
+        searchField.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(ACCENT_DIM, 1, true),
+                BorderFactory.createEmptyBorder(6, 10, 6, 10)
+        ));
+        searchField.setToolTipText("Filtrar arquivos...");
+        JPanel searchWrap = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
+        searchWrap.setOpaque(false);
+        JLabel searchIcon = new JLabel("Buscar:");
+        searchIcon.setFont(new Font("Consolas", Font.PLAIN, 12));
+        searchIcon.setForeground(TEXT_DIM);
+        searchWrap.add(searchIcon);
+        searchWrap.add(searchField);
 
-        header.add(headerText, BorderLayout.WEST);
-        header.add(headerRight, BorderLayout.EAST);
+        header.add(headerLeft, BorderLayout.CENTER);
+        header.add(searchWrap, BorderLayout.EAST);
 
-        // ---- GRID DE CARDS ----
-        JPanel gridPanel = new JPanel(new GridLayout(0, 6, 10, 10)); // 6 colunas pra aproveitar largura
-        gridPanel.setOpaque(false);
+        // ═══════════ COLUMN HEADER ═══════════
+        JPanel colHeader = new JPanel(new BorderLayout(10, 0));
+        colHeader.setBackground(new Color(14, 16, 22));
+        colHeader.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(30, 35, 45)),
+                BorderFactory.createEmptyBorder(6, 16, 6, 16)
+        ));
+        JPanel colLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        colLeft.setOpaque(false);
+        JLabel colIcon = new JLabel("");
+        colIcon.setPreferredSize(new Dimension(30, 20));
+        colLeft.add(colIcon);
+        JLabel colName = new JLabel("Nome");
+        colName.setFont(new Font("Consolas", Font.BOLD, 12));
+        colName.setForeground(TEXT_DIM);
+        colLeft.add(colName);
+        JPanel colRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        colRight.setOpaque(false);
+        JLabel colSize = new JLabel("Tamanho / Info");
+        colSize.setFont(new Font("Consolas", Font.BOLD, 12));
+        colSize.setForeground(TEXT_DIM);
+        colSize.setPreferredSize(new Dimension(200, 20));
+        colSize.setHorizontalAlignment(SwingConstants.RIGHT);
+        colRight.add(colSize);
+        JLabel colIdx = new JLabel("#");
+        colIdx.setFont(new Font("Consolas", Font.BOLD, 12));
+        colIdx.setForeground(TEXT_DIM);
+        colIdx.setPreferredSize(new Dimension(40, 20));
+        colRight.add(colIdx);
+        colHeader.add(colLeft, BorderLayout.CENTER);
+        colHeader.add(colRight, BorderLayout.EAST);
 
-        AtomicReference<JPanel> previouslySelectedCard = new AtomicReference<>(null);
+        // ═══════════ FILE LIST (table-style rows) ═══════════
+        JPanel listPanel = new JPanel();
+        listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
+        listPanel.setBackground(BG);
+
+        AtomicReference<JPanel> selectedRow = new AtomicReference<>(null);
         AtomicReference<FileInfo> selectedFileInfo = new AtomicReference<>(null);
+        java.util.List<JPanel> allRows = new ArrayList<>();
 
-        for (FileInfo fileInfo : fileList) {
-            JPanel card = createFileCard(fileInfo);
-            card.addMouseListener(new MouseAdapter() {
+        for (final FileInfo fileInfo : fileList) {
+            final JPanel row = new JPanel(new BorderLayout(10, 0)) {
                 @Override
-                public void mouseClicked(MouseEvent event) {
-                    if (event.getClickCount() == 2) {
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setColor(getBackground());
+                    g2.fillRect(0, 0, getWidth(), getHeight());
+                    g2.dispose();
+                }
+            };
+            row.setBackground(BG);
+            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+            row.setPreferredSize(new Dimension(0, 40));
+            row.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(30, 35, 45)),
+                    BorderFactory.createEmptyBorder(4, 16, 4, 16)
+            ));
+
+            boolean isRAT = fileInfo.getFileName().equalsIgnoreCase(ClientInstallComponents.LOCAL_FILE);
+
+            String ico;
+            Color icoColor;
+            if (fileInfo.getIndex() == -1) {
+                ico = "←";
+                icoColor = ACCENT;
+            } else if (fileInfo.isDirectory()) {
+                ico = "📁";
+                icoColor = new Color(255, 220, 100);
+            } else if (isRAT) {
+                ico = "⚠";
+                icoColor = DANGER;
+            } else {
+                ico = "📄";
+                icoColor = new Color(160, 200, 220);
+            }
+            JLabel iconLbl = new JLabel(ico);
+            iconLbl.setFont(new Font("SansSerif", Font.PLAIN, 18));
+            iconLbl.setForeground(icoColor);
+            iconLbl.setPreferredSize(new Dimension(30, 30));
+
+            JLabel nameLbl = new JLabel(fileInfo.getFileName());
+            nameLbl.setFont(new Font("Consolas", fileInfo.isDirectory() ? Font.BOLD : Font.PLAIN, 13));
+            nameLbl.setForeground(isRAT ? DANGER : (fileInfo.isDirectory() ? new Color(160, 255, 230) : TEXT));
+
+            JLabel sizeLbl = new JLabel(fileInfo.getFileSize());
+            sizeLbl.setFont(new Font("Consolas", Font.PLAIN, 12));
+            sizeLbl.setForeground(TEXT_DIM);
+            sizeLbl.setHorizontalAlignment(SwingConstants.RIGHT);
+            sizeLbl.setPreferredSize(new Dimension(200, 30));
+
+            JLabel indexLbl = new JLabel(fileInfo.getIndex() >= 0 ? "[" + fileInfo.getIndex() + "]" : "");
+            indexLbl.setFont(new Font("Consolas", Font.PLAIN, 11));
+            indexLbl.setForeground(new Color(80, 100, 120));
+            indexLbl.setPreferredSize(new Dimension(40, 30));
+
+            JPanel leftSide = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+            leftSide.setOpaque(false);
+            leftSide.add(iconLbl);
+            leftSide.add(nameLbl);
+
+            JPanel rightSide = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 2));
+            rightSide.setOpaque(false);
+            rightSide.add(sizeLbl);
+            rightSide.add(indexLbl);
+
+            row.add(leftSide, BorderLayout.CENTER);
+            row.add(rightSide, BorderLayout.EAST);
+
+            row.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    if (e.getClickCount() == 2) {
                         if (fileInfo.isDirectory()) {
                             if (fileInfo.getIndex() == -1) {
                                 handleCommand("cd ..", true);
-                                handleCommand("ls", true);
                             } else {
                                 handleCommand("cd i:" + fileInfo.getIndex(), true);
-                                handleCommand("ls", true);
                             }
+                            handleCommand("ls", true);
                         } else {
                             handleCommand("receive i:" + fileInfo.getIndex(), true);
                         }
-                    } else if (event.getClickCount() == 1) {
-                        JPanel oldCard = previouslySelectedCard.get();
-                        if (oldCard != null) {
-                            oldCard.setBorder(BorderFactory.createCompoundBorder(
-                                    BorderFactory.createLineBorder(
-                                            oldCard.getName().equalsIgnoreCase(ClientInstallComponents.LOCAL_FILE) ? Color.RED : new Color(80, 90, 110), 1, true
-                                    ),
-                                    BorderFactory.createEmptyBorder(6, 6, 6, 6)
-                            ));
-                        }
-                        card.setBorder(BorderFactory.createCompoundBorder(
-                                BorderFactory.createLineBorder(new Color(40, 255, 200), 2, true),
-                                BorderFactory.createEmptyBorder(6, 6, 6, 6)
-                        ));
-                        previouslySelectedCard.set(card);
+                    } else {
+                        JPanel old = selectedRow.get();
+                        if (old != null) old.setBackground(BG);
+                        row.setBackground(BG_ROW_SELECTED);
+                        selectedRow.set(row);
                         selectedFileInfo.set(fileInfo);
                     }
                 }
+
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    if (row != selectedRow.get()) row.setBackground(BG_ROW_HOVER);
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    if (row != selectedRow.get()) row.setBackground(BG);
+                }
             });
-            gridPanel.add(card);
+
+            row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            listPanel.add(row);
+            allRows.add(row);
         }
 
-        JScrollPane scrollPane = new JScrollPane(gridPanel);
+        // Search filter
+        searchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            private void filter() {
+                String query = searchField.getText().toLowerCase().trim();
+                for (int i = 0; i < allRows.size(); i++) {
+                    FileInfo fi = fileList.get(i);
+                    boolean visible = query.isEmpty() || fi.getFileName().toLowerCase().contains(query);
+                    allRows.get(i).setVisible(visible);
+                }
+                listPanel.revalidate();
+            }
+
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                filter();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                filter();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                filter();
+            }
+        });
+
+        JScrollPane scrollPane = new JScrollPane(listPanel);
         scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         scrollPane.getVerticalScrollBar().setUnitIncrement(20);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
+        scrollPane.getViewport().setBackground(BG);
+        scrollPane.setColumnHeaderView(colHeader);
         tweakScrollbars(scrollPane);
 
-        // ---- BARRA DE AÇÕES (inferior) ----
-        JPanel bottomPanel = new NeonGradientPanel(new Color(12, 14, 20), new Color(8, 10, 16));
-        bottomPanel.setLayout(new BorderLayout());
-        bottomPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(40, 255, 200, 80)),
-                BorderFactory.createEmptyBorder(10, 10, 10, 10)
+        // ═══════════ TOOLBAR (grouped buttons at bottom) ═══════════
+        JPanel toolbar = new NeonGradientPanel(new Color(12, 14, 20), new Color(8, 10, 16));
+        toolbar.setLayout(new BorderLayout());
+        toolbar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, ACCENT_DIM),
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)
         ));
 
-        JPanel selectionButtonsPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 5));
-        selectionButtonsPanel.setOpaque(false);
+        JPanel btnGroups = new JPanel(new FlowLayout(FlowLayout.CENTER, 5, 0));
+        btnGroups.setOpaque(false);
 
-        JButton cdButton = ghostButton("Entrar");
-        cdButton.addActionListener(event -> {
-            String fileName = JOptionPane.showInputDialog(FRAME,
-                    "Digite o nome da pasta para entrar:",
-                    "Nome da Pasta",
-                    JOptionPane.QUESTION_MESSAGE
-            );
-            if (fileName != null && !fileName.trim().isEmpty()) {
-                handleCommand("cd " + fileName.trim(), true);
+        // --- Navigation ---
+        btnGroups.add(toolbarBtn("← Voltar", TEXT, new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                handleCommand("cd ..", true);
                 handleCommand("ls", true);
             }
-        });
-
-        JButton updateButton = ghostButton("Atualizar");
-        updateButton.addActionListener(e -> handleCommand("ls", true));
-
-        JButton fileInfoButton = ghostButton("Detalhes");
-        fileInfoButton.addActionListener(e -> {
-            FileInfo sel = selectedFileInfo.get();
-            if (sel != null) {
-                if (sel.getIndex() == -1) {
-                    JOptionPane.showMessageDialog(FRAME, "Não é possível ver detalhes desta pasta!", "Aviso", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                handleCommand("fileinfo i:" + sel.getIndex(), true);
-            } else {
-                JOptionPane.showMessageDialog(FRAME, "Nenhum item selecionado!", "Aviso", JOptionPane.WARNING_MESSAGE);
-            }
-        });
-
-        JButton viewButton = ghostButton("Visualizar");
-        viewButton.addActionListener(e -> {
-            FileInfo sel = selectedFileInfo.get();
-            if (sel != null) {
-                if (sel.getIndex() == -1) {
-                    JOptionPane.showMessageDialog(FRAME, "Não é possível visualizar esta pasta!", "Aviso", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                handleCommand("view i:" + sel.getIndex(), true);
-            } else {
-                JOptionPane.showMessageDialog(FRAME, "Nenhum item selecionado!", "Aviso", JOptionPane.WARNING_MESSAGE);
-            }
-        });
-
-        JButton receiveButton = neonButton("Receber");
-        receiveButton.addActionListener(e -> {
-            FileInfo sel = selectedFileInfo.get();
-            if (sel != null) {
-                if (sel.getIndex() == -1) {
-                    JOptionPane.showMessageDialog(FRAME, "Não é possível receber esta pasta!", "Aviso", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                handleCommand("receive i:" + sel.getIndex(), true);
-            } else {
-                JOptionPane.showMessageDialog(FRAME, "Nenhum item selecionado!");
-            }
-        });
-
-        JButton sendFileButton = neonButton("Enviar Arquivo");
-        sendFileButton.addActionListener(e -> {
-            String fileName = JOptionPane.showInputDialog(FRAME,
-                    "Digite o nome do arquivo/pasta para enviar (a partir de /connect):",
-                    "Nome Arquivo/Pasta",
-                    JOptionPane.QUESTION_MESSAGE
-            );
-            if (fileName != null && !fileName.trim().isEmpty()) {
-                handleCommand("send " + fileName.trim(), true);
-            }
-        });
-
-        JButton moveButton = ghostButton("Mover");
-        moveButton.addActionListener(e -> {
-            FileInfo sel = selectedFileInfo.get();
-            if (sel != null) {
-                if (sel.getIndex() == -1) {
-                    JOptionPane.showMessageDialog(FRAME, "Não é possível mover esta pasta!", "Aviso", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                String destiny = JOptionPane.showInputDialog(FRAME,
-                        "Digite o destino para mover o item '" + sel.getFileName() + "':",
-                        "Mover Arquivo/Pasta",
-                        JOptionPane.QUESTION_MESSAGE
-                );
-                if (destiny != null && !destiny.trim().isEmpty()) {
-                    handleCommand("move i:" + sel.getIndex() + " " + destiny, true);
+        }));
+        btnGroups.add(toolbarBtn("Entrar", TEXT, new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                String fn = JOptionPane.showInputDialog(FRAME, "Nome da pasta:", "Entrar", JOptionPane.QUESTION_MESSAGE);
+                if (fn != null && !fn.trim().isEmpty()) {
+                    handleCommand("cd " + fn.trim(), true);
                     handleCommand("ls", true);
                 }
-            } else {
-                JOptionPane.showMessageDialog(FRAME, "Nenhum item selecionado!", "Aviso", JOptionPane.WARNING_MESSAGE);
             }
-        });
-
-        JButton copyButton = ghostButton("Copiar");
-        copyButton.addActionListener(e -> {
-            FileInfo sel = selectedFileInfo.get();
-            if (sel != null) {
-                if (sel.getIndex() == -1) {
-                    JOptionPane.showMessageDialog(FRAME, "Não é possível copiar esta pasta!", "Aviso", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                String destiny = JOptionPane.showInputDialog(FRAME,
-                        "Digite o destino para copiar o item '" + sel.getFileName() + "':",
-                        "Copiar Arquivo/Pasta",
-                        JOptionPane.QUESTION_MESSAGE
-                );
-                if (destiny != null && !destiny.trim().isEmpty()) {
-                    handleCommand("copy i:" + sel.getIndex() + " " + destiny, true);
-                    handleCommand("ls", true);
-                }
-            } else {
-                JOptionPane.showMessageDialog(FRAME, "Nenhum item selecionado!");
-            }
-        });
-
-        JButton deleteButton = ghostDangerButton("Deletar");
-        deleteButton.addActionListener(event -> {
-            FileInfo sel = selectedFileInfo.get();
-            if (sel != null) {
-                if (sel.getIndex() == -1) {
-                    JOptionPane.showMessageDialog(FRAME, "Não é possível deletar esta pasta!", "Aviso", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                int confirm = JOptionPane.showConfirmDialog(
-                        FRAME,
-                        "Você tem certeza que deseja deletar o item '" + sel.getFileName() + "'?",
-                        "Confirmação de Deleção",
-                        JOptionPane.YES_NO_OPTION,
-                        JOptionPane.WARNING_MESSAGE
-                );
-                if (confirm == JOptionPane.YES_OPTION) {
-                    handleCommand("del i:" + sel.getIndex(), true);
-                    handleCommand("ls", true);
-                }
-            } else {
-                JOptionPane.showMessageDialog(FRAME, "Nenhum item selecionado!", "Aviso", JOptionPane.WARNING_MESSAGE);
-            }
-        });
-
-        JButton zipButton = ghostButton("Zipar");
-        zipButton.addActionListener(e -> {
-            FileInfo sel = selectedFileInfo.get();
-            if (sel != null) {
-                if (sel.getIndex() == -1) {
-                    JOptionPane.showMessageDialog(FRAME, "Não é possível zipar esta pasta!", "Aviso", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                handleCommand("zip i:" + sel.getIndex(), true);
-            } else {
-                JOptionPane.showMessageDialog(FRAME, "Nenhum item selecionado!");
-            }
-        });
-
-        JButton unzipButton = ghostButton("Deszipar");
-        unzipButton.addActionListener(e -> {
-            FileInfo sel = selectedFileInfo.get();
-            if (sel != null) {
-                if (sel.getIndex() == -1) {
-                    JOptionPane.showMessageDialog(FRAME, "Não é possível deszipar esta pasta!", "Aviso", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                handleCommand("unzip i:" + sel.getIndex(), true);
-            } else {
-                JOptionPane.showMessageDialog(FRAME, "Nenhum item selecionado!");
-            }
-        });
-
-        JButton downloadButton = neonButton("Baixar URL");
-        downloadButton.addActionListener(e -> {
-            String url = JOptionPane.showInputDialog(FRAME,
-                    "Digite o URL do arquivo para baixar no cliente:",
-                    "URL",
-                    JOptionPane.QUESTION_MESSAGE
-            );
-            if (url != null && !url.trim().isEmpty()) {
-                handleCommand("download " + url.trim(), true);
-            }
-        });
-
-        JButton createFolderButton = neonButton("Criar Pasta");
-        createFolderButton.addActionListener(e -> {
-            String fileName = JOptionPane.showInputDialog(FRAME,
-                    "Digite o nome da pasta para criar:",
-                    "Nome da Pasta",
-                    JOptionPane.QUESTION_MESSAGE
-            );
-            if (fileName != null && !fileName.trim().isEmpty()) {
-                handleCommand("mkdir " + fileName.trim(), true);
+        }));
+        btnGroups.add(toolbarBtn("↻ Atualizar", ACCENT, new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
                 handleCommand("ls", true);
             }
-        });
+        }));
+        btnGroups.add(toolbarSep());
 
-        // Ordem: principais (neon) intercalados
-        selectionButtonsPanel.add(cdButton);
-        selectionButtonsPanel.add(updateButton);
-        selectionButtonsPanel.add(fileInfoButton);
-        selectionButtonsPanel.add(viewButton);
-        selectionButtonsPanel.add(receiveButton);
-        selectionButtonsPanel.add(sendFileButton);
-        selectionButtonsPanel.add(moveButton);
-        selectionButtonsPanel.add(copyButton);
-        selectionButtonsPanel.add(deleteButton);
-        selectionButtonsPanel.add(zipButton);
-        selectionButtonsPanel.add(unzipButton);
-        selectionButtonsPanel.add(downloadButton);
-        selectionButtonsPanel.add(createFolderButton);
+        // --- View ---
+        btnGroups.add(toolbarBtn("Detalhes", TEXT, new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                FileInfo sel = selectedFileInfo.get();
+                if (sel != null && sel.getIndex() != -1) handleCommand("fileinfo i:" + sel.getIndex(), true);
+                else
+                    JOptionPane.showMessageDialog(FRAME, sel == null ? "Nenhum item selecionado!" : "N/A para esta pasta!", "Aviso", JOptionPane.WARNING_MESSAGE);
+            }
+        }));
+        btnGroups.add(toolbarBtn("Visualizar", TEXT, new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                FileInfo sel = selectedFileInfo.get();
+                if (sel != null && sel.getIndex() != -1) handleCommand("view i:" + sel.getIndex(), true);
+                else
+                    JOptionPane.showMessageDialog(FRAME, sel == null ? "Nenhum item selecionado!" : "N/A para esta pasta!", "Aviso", JOptionPane.WARNING_MESSAGE);
+            }
+        }));
+        btnGroups.add(toolbarBtn("Abrir", TEXT, new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                FileInfo sel = selectedFileInfo.get();
+                if (sel != null && sel.getIndex() != -1) handleCommand("open i:" + sel.getIndex(), true);
+                else
+                    JOptionPane.showMessageDialog(FRAME, sel == null ? "Nenhum item selecionado!" : "N/A!", "Aviso", JOptionPane.WARNING_MESSAGE);
+            }
+        }));
+        btnGroups.add(toolbarAccentBtn("Buscar no PC", new Color(255, 200, 80), new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                String query = JOptionPane.showInputDialog(FRAME, "Nome do arquivo para buscar no cliente:", "Buscar Arquivo", JOptionPane.QUESTION_MESSAGE);
+                if (query != null && !query.trim().isEmpty()) handleCommand("findfile " + query.trim(), true);
+            }
+        }));
+        btnGroups.add(toolbarSep());
 
-        bottomPanel.add(selectionButtonsPanel, BorderLayout.CENTER);
+        // --- Transfer ---
+        btnGroups.add(toolbarAccentBtn("↓ Receber", ACCENT, new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                FileInfo sel = selectedFileInfo.get();
+                if (sel != null && sel.getIndex() != -1) handleCommand("receive i:" + sel.getIndex(), true);
+                else
+                    JOptionPane.showMessageDialog(FRAME, sel == null ? "Nenhum item selecionado!" : "N/A!", "Aviso", JOptionPane.WARNING_MESSAGE);
+            }
+        }));
+        btnGroups.add(toolbarAccentBtn("↑ Enviar", ACCENT, new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                String fn = JOptionPane.showInputDialog(FRAME, "Arquivo/pasta para enviar (de /connect):", "Enviar", JOptionPane.QUESTION_MESSAGE);
+                if (fn != null && !fn.trim().isEmpty()) handleCommand("send " + fn.trim(), true);
+            }
+        }));
+        btnGroups.add(toolbarAccentBtn("↓ URL", new Color(100, 200, 255), new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                String url = JOptionPane.showInputDialog(FRAME, "URL para baixar no cliente:", "Download", JOptionPane.QUESTION_MESSAGE);
+                if (url != null && !url.trim().isEmpty()) handleCommand("download " + url.trim(), true);
+            }
+        }));
+        btnGroups.add(toolbarSep());
 
-        // ---- Monta tudo ----
+        // --- Modify ---
+        btnGroups.add(toolbarBtn("Mover", TEXT, new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                FileInfo sel = selectedFileInfo.get();
+                if (sel != null && sel.getIndex() != -1) {
+                    String d = JOptionPane.showInputDialog(FRAME, "Destino para '" + sel.getFileName() + "':", "Mover", JOptionPane.QUESTION_MESSAGE);
+                    if (d != null && !d.trim().isEmpty()) {
+                        handleCommand("move i:" + sel.getIndex() + " " + d, true);
+                        handleCommand("ls", true);
+                    }
+                } else JOptionPane.showMessageDialog(FRAME, "Nenhum item selecionado!");
+            }
+        }));
+        btnGroups.add(toolbarBtn("Copiar", TEXT, new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                FileInfo sel = selectedFileInfo.get();
+                if (sel != null && sel.getIndex() != -1) {
+                    String d = JOptionPane.showInputDialog(FRAME, "Destino para copiar '" + sel.getFileName() + "':", "Copiar", JOptionPane.QUESTION_MESSAGE);
+                    if (d != null && !d.trim().isEmpty()) {
+                        handleCommand("copy i:" + sel.getIndex() + " " + d, true);
+                        handleCommand("ls", true);
+                    }
+                } else JOptionPane.showMessageDialog(FRAME, "Nenhum item selecionado!");
+            }
+        }));
+        btnGroups.add(toolbarBtn("Zipar", TEXT, new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                FileInfo sel = selectedFileInfo.get();
+                if (sel != null && sel.getIndex() != -1) handleCommand("zip i:" + sel.getIndex(), true);
+                else JOptionPane.showMessageDialog(FRAME, "Nenhum item selecionado!");
+            }
+        }));
+        btnGroups.add(toolbarBtn("Deszipar", TEXT, new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                FileInfo sel = selectedFileInfo.get();
+                if (sel != null && sel.getIndex() != -1) handleCommand("unzip i:" + sel.getIndex(), true);
+                else JOptionPane.showMessageDialog(FRAME, "Nenhum item selecionado!");
+            }
+        }));
+        btnGroups.add(toolbarSep());
+
+        // --- Create/Delete ---
+        btnGroups.add(toolbarAccentBtn("+ Pasta", new Color(130, 255, 180), new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                String fn = JOptionPane.showInputDialog(FRAME, "Nome da nova pasta:", "Criar Pasta", JOptionPane.QUESTION_MESSAGE);
+                if (fn != null && !fn.trim().isEmpty()) {
+                    handleCommand("mkdir " + fn.trim(), true);
+                    handleCommand("ls", true);
+                }
+            }
+        }));
+        btnGroups.add(toolbarBtn("Deletar", DANGER, new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                FileInfo sel = selectedFileInfo.get();
+                if (sel != null && sel.getIndex() != -1) {
+                    int c = JOptionPane.showConfirmDialog(FRAME, "Deletar '" + sel.getFileName() + "'?", "Confirmar", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                    if (c == JOptionPane.YES_OPTION) {
+                        handleCommand("del i:" + sel.getIndex(), true);
+                        handleCommand("ls", true);
+                    }
+                } else JOptionPane.showMessageDialog(FRAME, "Nenhum item selecionado!");
+            }
+        }));
+
+        toolbar.add(btnGroups, BorderLayout.CENTER);
+
         root.add(header, BorderLayout.NORTH);
         root.add(scrollPane, BorderLayout.CENTER);
-        root.add(bottomPanel, BorderLayout.SOUTH);
+        root.add(toolbar, BorderLayout.SOUTH);
 
         FRAME.setContentPane(root);
         if (ServerGUI.DARK_MODE) SwingUtilities.updateComponentTreeUI(FRAME);
         FRAME.setVisible(true);
-        if (extended != -1) {
-            FRAME.setExtendedState(extended);
-        }
+        if (extended != -1) FRAME.setExtendedState(extended);
     }
 
-    private static JPanel createFileCard(FileInfo fileInfo) {
-        JPanel card = new JPanel(new BorderLayout()) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                super.paintComponent(g);
-                // leve brilho no topo
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                GradientPaint gp = new GradientPaint(0, 0, new Color(20, 22, 30), 0, getHeight(), new Color(14, 16, 22));
-                g2.setPaint(gp);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-                g2.dispose();
-            }
-        };
-        card.setOpaque(false);
-        card.setName(fileInfo.getFileName());
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(
-                        fileInfo.getFileName().equalsIgnoreCase(ClientInstallComponents.LOCAL_FILE) ? Color.RED : new Color(80, 90, 110), 1, true
-                ),
-                BorderFactory.createEmptyBorder(6, 6, 6, 6)
+    private static JButton toolbarBtn(String text, final Color fg, java.awt.event.ActionListener action) {
+        final JButton b = new JButton(text);
+        b.setFont(new Font("Consolas", Font.BOLD, 11));
+        b.setForeground(fg);
+        b.setBackground(new Color(22, 24, 32));
+        b.setFocusPainted(false);
+        b.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(50, 60, 75), 1, true),
+                BorderFactory.createEmptyBorder(6, 10, 6, 10)
         ));
-        card.setPreferredSize(new Dimension(200, 120));
-        card.setMaximumSize(new Dimension(220, 140));
-        card.setMinimumSize(new Dimension(180, 110));
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.addActionListener(action);
+        b.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseEntered(java.awt.event.MouseEvent e) {
+                b.setBackground(new Color(30, 45, 55));
+                b.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(new Color(40, 255, 200, 120), 1, true),
+                        BorderFactory.createEmptyBorder(6, 10, 6, 10)));
+            }
 
-        // Ícone
-        String iconText = fileInfo.isDirectory() ? "\uD83D\uDCC1" : "\uD83D\uDCC4";
-        JLabel iconLabel = new JLabel(iconText, SwingConstants.CENTER);
-        iconLabel.setFont(new Font("SansSerif", Font.PLAIN, 34));
-        iconLabel.setForeground(new Color(200, 255, 245));
+            @Override
+            public void mouseExited(java.awt.event.MouseEvent e) {
+                b.setBackground(new Color(22, 24, 32));
+                b.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(new Color(50, 60, 75), 1, true),
+                        BorderFactory.createEmptyBorder(6, 10, 6, 10)));
+            }
+        });
+        return b;
+    }
 
-        // Nome
-        JLabel name = new JLabel(fileInfo.getFileName(), SwingConstants.CENTER);
-        name.setFont(new Font("Consolas", Font.PLAIN, 12));
-        name.setForeground(new Color(220, 255, 245));
+    private static JButton toolbarAccentBtn(String text, final Color accent, java.awt.event.ActionListener action) {
+        final JButton b = new JButton(text);
+        b.setFont(new Font("Consolas", Font.BOLD, 11));
+        b.setForeground(new Color(10, 12, 18));
+        b.setBackground(accent);
+        b.setFocusPainted(false);
+        b.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.addActionListener(action);
+        b.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseEntered(java.awt.event.MouseEvent e) {
+                b.setBackground(accent.brighter());
+            }
 
-        // Extra
-        JLabel extra = new JLabel(fileInfo.getFileSize(), SwingConstants.CENTER);
-        extra.setFont(new Font("Consolas", Font.ITALIC, 11));
-        extra.setForeground(new Color(150, 205, 195));
+            @Override
+            public void mouseExited(java.awt.event.MouseEvent e) {
+                b.setBackground(accent);
+            }
+        });
+        return b;
+    }
 
-        JPanel center = new JPanel(new BorderLayout());
-        center.setOpaque(false);
-        center.add(iconLabel, BorderLayout.CENTER);
-
-        JPanel labelPanel = new JPanel(new GridLayout(2, 1));
-        labelPanel.setOpaque(false);
-        labelPanel.add(name);
-        labelPanel.add(extra);
-
-        card.add(center, BorderLayout.CENTER);
-        card.add(labelPanel, BorderLayout.SOUTH);
-
-        return card;
+    private static JSeparator toolbarSep() {
+        JSeparator sep = new JSeparator(JSeparator.VERTICAL);
+        sep.setPreferredSize(new Dimension(1, 24));
+        sep.setForeground(new Color(50, 60, 75));
+        return sep;
     }
 
     public static void readFolder(File folder, Map<String, String> files, String base) {
