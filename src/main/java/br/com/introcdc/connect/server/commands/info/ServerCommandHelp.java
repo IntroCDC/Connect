@@ -62,6 +62,7 @@ public class ServerCommandHelp extends ServerCommand {
         msg("update | Atualizar cliente com a última build criada");
         msg("close | Fechar o processo do cliente");
         msg("uninstall | Desinstalar o programa do cliente");
+        msg("report | Gerar relatório HTML completo do cliente selecionado");
     }
 
 }

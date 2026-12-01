@@ -5,7 +5,6 @@ package br.com.introcdc.connect.server.components;
 
 import br.com.introcdc.connect.client.remote.RemoteEvent;
 import br.com.introcdc.connect.server.ConnectServer;
-import br.com.introcdc.connect.server.connection.SocketKeepAlive;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 
@@ -42,7 +41,11 @@ public class ServerControlComponents {
                 while (true) {
                     Socket clientSocket = controlSockets.take();
                     OUTPUT = new ObjectOutputStream(clientSocket.getOutputStream());
-                    new Thread(new SocketKeepAlive(clientSocket)).start();
+                    ConnectServer.CLIENT_POOL.execute(() -> {
+                        while (clientSocket.isConnected() && !clientSocket.isClosed()) {
+                            try { Thread.sleep(60000); } catch (InterruptedException ignored) { break; }
+                        }
+                    });
                 }
             } catch (Exception exception) {
                 ConnectServer.msg("Ocorreu um erro ao processar o servidor de control (" + exception.getMessage() + ")");

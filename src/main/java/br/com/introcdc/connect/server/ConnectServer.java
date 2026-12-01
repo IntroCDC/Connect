@@ -19,8 +19,8 @@ import java.io.File;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.*;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class ConnectServer {
@@ -32,6 +32,21 @@ public class ConnectServer {
     public static final ScheduledExecutorService EXECUTOR =
             Executors.newScheduledThreadPool(10);
 
+    public static final ExecutorService CLIENT_POOL =
+            new ThreadPoolExecutor(4, 200, 60L, TimeUnit.SECONDS,
+                    new SynchronousQueue<Runnable>(),
+                    new ThreadFactory() {
+                        private final AtomicInteger count = new AtomicInteger(0);
+                        @Override
+                        public Thread newThread(Runnable r) {
+                            Thread t = new Thread(r, "Client-Handler-" + count.incrementAndGet());
+                            t.setDaemon(true);
+                            return t;
+                        }
+                    });
+
+    public static final int MAX_CLIENTS = 500;
+
     public static Runnable runnable(Runnable runnable) {
         return () -> {
             try {
@@ -42,13 +57,14 @@ public class ConnectServer {
         };
     }
 
-    public static final Map<Integer, ClientHandler> CLIENTS = new HashMap<>();
-    public static final List<Integer> TESTING = new ArrayList<>();
-    public static int SELECTED_CLIENT = 0;
-    public static List<String> CONNECTED_KEYS = new ArrayList<>();
-    public static boolean DISCONNECT_DUPLICATE = false;
+    public static final Map<Integer, ClientHandler> CLIENTS = new ConcurrentHashMap<>();
+    public static final Set<Integer> TESTING = ConcurrentHashMap.newKeySet();
+    public static volatile int SELECTED_CLIENT = 0;
+    public static final List<String> CONNECTED_KEYS = new CopyOnWriteArrayList<>();
+    public static volatile boolean DISCONNECT_DUPLICATE = false;
     public static final AtomicLong BYTES_SENT = new AtomicLong(0);
     public static final AtomicLong BYTES_RECEIVED = new AtomicLong(0);
+    private static final AtomicInteger ID_COUNTER = new AtomicInteger(0);
 
     public static void addBytes(long bytes, boolean sent) {
         if (sent) {
@@ -110,26 +126,28 @@ public class ConnectServer {
 
         new Thread(() -> {
             try (ServerSocket serverSocket = new ServerSocket(Connect.PORT)) {
-                msg("Servidor iniciado na porta " + Connect.PORT, false);
+                msg("Servidor iniciado na porta " + Connect.PORT + " (máx " + MAX_CLIENTS + " clientes)", false);
                 new Thread(() -> ServerGUI.getInstance().monitorTraffic()).start();
                 for (; ; ) {
                     Socket clientSocket = serverSocket.accept();
-                    new Thread(() -> {
+                    CLIENT_POOL.execute(() -> {
                         try {
                             DataInputStream dis = new DataInputStream(clientSocket.getInputStream());
                             String handshake = dis.readUTF();
                             if (handshake.equals("MAIN")) {
-                                int id = 1;
-                                while (CLIENTS.containsKey(id) || TESTING.contains(id)) {
-                                    id++;
+                                if (CLIENTS.size() >= MAX_CLIENTS) {
+                                    msg("Limite de clientes atingido (" + MAX_CLIENTS + "), conexão recusada: " + clientSocket.getInetAddress());
+                                    clientSocket.close();
+                                    return;
                                 }
+                                int id = ID_COUNTER.incrementAndGet();
                                 TESTING.add(id);
                                 ClientHandler handler = new ClientHandler(clientSocket, id);
-                                new Thread(new SocketKeepAlive(handler)).start();
-                                new Thread(handler).start();
+                                CLIENT_POOL.execute(new SocketKeepAlive(handler));
+                                CLIENT_POOL.execute(handler);
                                 CLIENTS.put(id, handler);
                                 ServerGUI.addClient(String.valueOf(id));
-                                TESTING.remove((Object) id);
+                                TESTING.remove(id);
                             } else if (handshake.startsWith("SECONDARY:")) {
                                 String[] parts = handshake.split(":");
                                 String key = parts[1];
@@ -186,11 +204,11 @@ public class ConnectServer {
                             } catch (Exception ex) {
                             }
                         }
-                    }).start();
+                    });
                 }
             } catch (Exception exception) {
                 msg("Ocorreu um erro ao receber uma conexão! (" + exception.getMessage() + ")");
-                if (exception.getMessage().contains("Address already in use")) {
+                if (exception.getMessage() != null && exception.getMessage().contains("Address already in use")) {
                     JOptionPane.showMessageDialog(null, "Já possui um servidor rodando neste computador!", "Erro", JOptionPane.ERROR_MESSAGE);
                     System.exit(0);
                 }

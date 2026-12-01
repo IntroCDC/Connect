@@ -16,6 +16,9 @@ import java.util.zip.ZipOutputStream;
 
 public class Connect {
 
+    public static final String VERSION = "2.0.0";
+    public static final String NAME = "Connect RAT";
+
     public static String IP = "127.0.0.1";
     public static final int PORT = 12345;
     public static String FOLDER = "";

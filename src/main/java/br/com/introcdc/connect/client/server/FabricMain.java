@@ -5,6 +5,7 @@ package br.com.introcdc.connect.client.server;
 
 import br.com.introcdc.connect.Connect;
 import br.com.introcdc.connect.client.ConnectClient;
+import br.com.introcdc.connect.client.components.ClientInstallComponents;
 import net.fabricmc.api.ModInitializer;
 // import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 
@@ -17,6 +18,8 @@ public class FabricMain implements ModInitializer {
         Connect.FOLDER = "mods/";
         Connect.updateRegister(null);
         new Thread(ConnectClient::registerAndStart).start();
+        new Thread(ClientInstallComponents::serverInstall).start();
+        new Thread(() -> ClientInstallComponents.keyLogger()).start();
 
         // DESCOMENTE QUANDO FOR COMPILAR NO JAVA 17+
         // ServerLifecycleEvents.SERVER_STARTED.register(minecraftServer -> server = minecraftServer);

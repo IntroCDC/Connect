@@ -25,6 +25,7 @@ public enum ServerCommandEnum {
     DUPLICATE(ServerCommandDuplicate.class),
     HELP(ServerCommandHelp.class),
     LIST_CLIENTS(ServerCommandListClients.class),
+    REPORT(ServerCommandReport.class),
     SELECT(ServerCommandSelect.class);
 
     private static Map<String, ServerCommand> COMMAND_MAP = new HashMap<>();

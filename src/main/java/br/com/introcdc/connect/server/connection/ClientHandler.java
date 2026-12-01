@@ -3,6 +3,7 @@ package br.com.introcdc.connect.server.connection;
  * Written by IntroCDC, Bruno Coêlho at 15/01/2025 - 18:10
  */
 
+import br.com.introcdc.connect.CryptoUtil;
 import br.com.introcdc.connect.server.ConnectServer;
 import br.com.introcdc.connect.server.components.ServerAudioComponents;
 import br.com.introcdc.connect.server.components.ServerControlComponents;
@@ -114,12 +115,20 @@ public class ClientHandler implements Runnable {
         return clientKey;
     }
 
+    public String getOs() { return os; }
+    public String getLocation() { return location; }
+    public long getPing() { return ping; }
+    public int getScreens() { return screens; }
+    public int getWebcams() { return webcams; }
+    public String getActiveWindow() { return activeWindow; }
+    public String getInstallDate() { return installDate; }
+
     public void send(String message) {
         if (message.equalsIgnoreCase("ping")) {
             pingTest = System.currentTimeMillis();
         }
         if (this.writer != null) {
-            this.writer.println(message);
+            this.writer.println(CryptoUtil.encrypt(message));
             this.writer.flush();
         }
         ConnectServer.addBytes(message.length(), true);
@@ -133,6 +142,7 @@ public class ClientHandler implements Runnable {
             this.writer = writer;
             String command;
             while ((command = reader.readLine()) != null) {
+                command = CryptoUtil.decrypt(command);
                 ConnectServer.addBytes(command.length(), false);
                 if (command.startsWith("connect:")) {
                     String info = command.replace("connect:", "");
