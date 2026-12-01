@@ -362,11 +362,14 @@ public class ClientCommandFunctions extends ClientCommand {
             new Thread(() -> {
                 try {
                     boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
-                    String inputInfo = (windows ? "cmd /c " : "") + command;
                     File directory = new File(ClientFileComponents.FOLDER);
 
                     ProcessBuilder processBuilder = new ProcessBuilder();
-                    processBuilder.command(inputInfo.split(" "));
+                    if (windows) {
+                        processBuilder.command("cmd", "/c", command);
+                    } else {
+                        processBuilder.command("sh", "-c", command);
+                    }
                     processBuilder.directory(directory);
 
                     processBuilder.start();
