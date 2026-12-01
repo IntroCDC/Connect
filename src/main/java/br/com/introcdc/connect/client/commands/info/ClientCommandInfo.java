@@ -49,9 +49,14 @@ public class ClientCommandInfo extends ClientCommand {
         }
 
         // 3. Processador
+        String processorName;
         try {
-            String processorName = getProcessorName();
-            sb.append("\nProcessador: ").append(processorName);
+            processorName = getProcessorName();
+        } catch (Throwable t) {
+            processorName = "Desconhecido";
+        }
+        sb.append("\nProcessador: ").append(processorName);
+        try {
             if (si != null) {
                 CentralProcessor cpu = si.getHardware().getProcessor();
                 long[] oldTicks = cpu.getSystemCpuLoadTicks();
@@ -64,8 +69,7 @@ public class ClientCommandInfo extends ClientCommand {
                         .append(cpu.getPhysicalProcessorCount()).append("/").append(cpu.getLogicalProcessorCount())
                         .append(" | ").append(FormatUtil.formatHertz(cpu.getMaxFreq()));
             }
-        } catch (Throwable t) {
-            sb.append("\nProcessador: N/A (").append(t.getMessage()).append(")");
+        } catch (Throwable ignored) {
         }
 
         // 4. Memória física (OSHI)

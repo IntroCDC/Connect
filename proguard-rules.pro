@@ -63,7 +63,13 @@
 -keep class br.com.introcdc.connect.client.command.ClientCommandEnum { *; }
 -keep class br.com.introcdc.connect.server.command.ServerCommandEnum { *; }
 
-# ===== JNATIVEHOOK (native callbacks) =====
+# ===== NATIVE METHODS (JNI requires original names) =====
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+
+# ===== JNATIVEHOOK (native callbacks + JNI bridge) =====
+-keep class com.github.kwhat.jnativehook.** { *; }
 -keep class * implements com.github.kwhat.jnativehook.keyboard.NativeKeyListener {
     public <methods>;
 }
@@ -86,6 +92,10 @@
     private void writeObject(java.io.ObjectOutputStream);
     private void readObject(java.io.ObjectInputStream);
 }
+
+# RemoteEvent — sent via ObjectOutputStream across network, class+field names must match
+-keep class br.com.introcdc.connect.client.remote.RemoteEvent { *; }
+-keep class br.com.introcdc.connect.client.remote.RemoteEvent$* { *; }
 
 # ===== GUI (Swing reflection) =====
 -keep class br.com.introcdc.connect.server.gui.ServerGUI { *; }
@@ -115,11 +125,26 @@
 # Keep OSHI
 -keep class oshi.** { *; }
 
-# Keep Gson serialization
+# Keep SQLite JDBC (loaded via Class.forName / DriverManager)
+-keep class org.sqlite.** { *; }
+
+# Keep Gson (runtime reflection for type adapters and JSON parsing)
+-keep class com.google.gson.** { *; }
 -keep class * implements com.google.gson.TypeAdapterFactory { *; }
 -keepclassmembers class * {
     @com.google.gson.annotations.SerializedName <fields>;
 }
+
+# Keep SLF4J service provider discovery (but not all classes — API 1.7 / Simple 2.0 mismatch)
+-keep class org.slf4j.LoggerFactory { *; }
+-keep class org.slf4j.impl.StaticLoggerBinder { *; }
+-keep class * implements org.slf4j.spi.SLF4JServiceProvider { *; }
+
+# Keep BridJ (native bridge used by webcam-capture, heavy reflection + JNI)
+-keep class org.bridj.** { *; }
+
+# Keep webcam-capture (uses BridJ + reflection for driver discovery)
+-keep class com.github.sarxos.** { *; }
 
 # BridJ / OSGi (webcam-capture transitive)
 -dontwarn org.bridj.**

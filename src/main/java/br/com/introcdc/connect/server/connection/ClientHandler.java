@@ -61,7 +61,6 @@ public class ClientHandler implements Runnable {
     private int screens = 0;
     private int webcams = 0;
     private long ping = 0;
-    private boolean creatingList = false;
     private List<FileInfo> fileList = new ArrayList<>();
     private boolean creatingInfo = false;
     private StringBuilder infoBuilder = null;
@@ -520,20 +519,13 @@ public class ClientHandler implements Runnable {
                     if (command.contains("Interfaces USB:") || command.contains("Separador de Linha:")) {
                         ConnectServer.msg(getClientInfo() + ": IP: " + getClientIP() + " (" + this.location + ")");
                     } else if (command.startsWith("> Pasta ")) {
-                        if (creatingList) {
-                            creatingList = false;
-                            ServerFileComponents.createFileNavigator(fileList, command);
-                            fileList.clear();
-                        } else {
-                            creatingList = true;
-                            fileList.clear();
-                        }
-                    } else if (command.startsWith("INFO: ")) {
-                        creatingInfo = true;
-                        infoBuilder = new StringBuilder(command);
-                    } else {
-                        if (creatingList) {
-                            Matcher matcher = ServerFileComponents.LINE_PATTERN.matcher(command);
+                        String[] listLines = command.split("\n");
+                        String listTitle = listLines[0];
+                        fileList.clear();
+                        for (int li = 1; li < listLines.length; li++) {
+                            String line = listLines[li];
+                            if (line.startsWith("> Pasta ")) continue;
+                            Matcher matcher = ServerFileComponents.LINE_PATTERN.matcher(line);
                             if (matcher.find()) {
                                 boolean isDirectory = !matcher.group("slash").isEmpty();
                                 int index = Integer.parseInt(matcher.group("index"));
@@ -541,7 +533,14 @@ public class ClientHandler implements Runnable {
                                 String info = matcher.group("info").trim();
                                 fileList.add(new FileInfo(isDirectory, info, name, index));
                             }
-                        } else if (creatingInfo && infoBuilder != null) {
+                        }
+                        ServerFileComponents.createFileNavigator(fileList, listTitle);
+                        fileList.clear();
+                    } else if (command.startsWith("INFO: ")) {
+                        creatingInfo = true;
+                        infoBuilder = new StringBuilder(command);
+                    } else {
+                        if (creatingInfo && infoBuilder != null) {
                             infoBuilder.append("\n").append(command);
                             if (command.contains("Permissoes: R: ")) {
                                 creatingInfo = false;
