@@ -108,8 +108,21 @@ public class ServerFileComponents {
 
         String pathText = title.replaceAll("\\(\\d+ arquivos\\)", "").trim();
         if (pathText.startsWith("> Pasta ")) pathText = pathText.substring(8);
+        final String currentFolderPath = pathText.trim();
         JPanel breadcrumb = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         breadcrumb.setOpaque(false);
+        breadcrumb.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        breadcrumb.setToolTipText("Clique direito para copiar o caminho");
+        breadcrumb.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    java.awt.datatransfer.StringSelection sel = new java.awt.datatransfer.StringSelection(currentFolderPath);
+                    Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, null);
+                    JOptionPane.showMessageDialog(FRAME, "Caminho copiado:\n" + currentFolderPath, "Copiado", JOptionPane.INFORMATION_MESSAGE);
+                }
+            }
+        });
         String[] pathParts = pathText.split("[\\\\/]");
         for (int i = 0; i < pathParts.length; i++) {
             if (pathParts[i].isEmpty()) continue;
@@ -273,6 +286,41 @@ public class ServerFileComponents {
             row.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
+                    if (SwingUtilities.isRightMouseButton(e)) {
+                        JPanel old = selectedRow.get();
+                        if (old != null) old.setBackground(BG);
+                        row.setBackground(BG_ROW_SELECTED);
+                        selectedRow.set(row);
+                        selectedFileInfo.set(fileInfo);
+                        JPopupMenu menu = new JPopupMenu();
+                        String separator = currentFolderPath.contains("/") ? "/" : "\\";
+                        final String fullPath;
+                        if (fileInfo.getIndex() == -1) {
+                            fullPath = currentFolderPath;
+                        } else {
+                            fullPath = currentFolderPath + separator + fileInfo.getFileName();
+                        }
+                        JMenuItem copyPath = new JMenuItem("Copiar Caminho: " + fullPath);
+                        copyPath.addActionListener(new java.awt.event.ActionListener() {
+                            @Override
+                            public void actionPerformed(java.awt.event.ActionEvent ae) {
+                                java.awt.datatransfer.StringSelection sel = new java.awt.datatransfer.StringSelection(fullPath);
+                                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, null);
+                            }
+                        });
+                        menu.add(copyPath);
+                        JMenuItem copyName = new JMenuItem("Copiar Nome: " + fileInfo.getFileName());
+                        copyName.addActionListener(new java.awt.event.ActionListener() {
+                            @Override
+                            public void actionPerformed(java.awt.event.ActionEvent ae) {
+                                java.awt.datatransfer.StringSelection sel = new java.awt.datatransfer.StringSelection(fileInfo.getFileName());
+                                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, null);
+                            }
+                        });
+                        menu.add(copyName);
+                        menu.show(row, e.getX(), e.getY());
+                        return;
+                    }
                     if (e.getClickCount() == 2) {
                         if (fileInfo.isDirectory()) {
                             if (fileInfo.getIndex() == -1) {
@@ -500,6 +548,22 @@ public class ServerFileComponents {
                     handleCommand("mkdir " + fn.trim(), true);
                     handleCommand("ls", true);
                 }
+            }
+        }));
+        btnGroups.add(toolbarBtn("Copiar Caminho", new Color(180, 220, 255), new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                FileInfo sel = selectedFileInfo.get();
+                String separator = currentFolderPath.contains("/") ? "/" : "\\";
+                String path;
+                if (sel != null && sel.getIndex() != -1) {
+                    path = currentFolderPath + separator + sel.getFileName();
+                } else {
+                    path = currentFolderPath;
+                }
+                java.awt.datatransfer.StringSelection selection = new java.awt.datatransfer.StringSelection(path);
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, null);
+                JOptionPane.showMessageDialog(FRAME, "Caminho copiado:\n" + path, "Copiado", JOptionPane.INFORMATION_MESSAGE);
             }
         }));
         btnGroups.add(toolbarBtn("Deletar", DANGER, new java.awt.event.ActionListener() {

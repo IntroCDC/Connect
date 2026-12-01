@@ -1188,12 +1188,30 @@ public class ServerGUI extends JFrame {
         prankBtns.add(createAccentButton("Chuva de Código", NEON_GREEN, e -> sendDirectCommand("prank rain")));
         prankBtns.add(createAccentButton("Parar Pranks", NEON_YELLOW, e -> sendDirectCommand("prank stop")));
         prankBtns.add(createAccentButton("Encriptar Arquivo", NEON_RED, e -> {
-            String f = JOptionPane.showInputDialog(getInstance(), "arquivo senha:", "Encrypt", JOptionPane.PLAIN_MESSAGE);
-            if (f != null && !f.isEmpty()) sendDirectCommand("encrypt " + f);
+            String[] options = {"Arquivo", "Pasta inteira"};
+            int choice = JOptionPane.showOptionDialog(getInstance(), "O que deseja criptografar?", "Encriptar",
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
+            if (choice < 0) return;
+            String pathLabel = choice == 0 ? "Caminho do arquivo:" : "Caminho da pasta:";
+            String path = JOptionPane.showInputDialog(getInstance(), pathLabel, "Encriptar - Caminho", JOptionPane.PLAIN_MESSAGE);
+            if (path == null || path.trim().isEmpty()) return;
+            String pass = JOptionPane.showInputDialog(getInstance(), "Senha de criptografia:", "Encriptar - Senha", JOptionPane.PLAIN_MESSAGE);
+            if (pass == null || pass.trim().isEmpty()) return;
+            String cmd = choice == 0 ? "encrypt " + path.trim() + " " + pass.trim() : "encrypt folder " + path.trim() + " " + pass.trim();
+            sendDirectCommand(cmd);
         }));
         prankBtns.add(createAccentButton("Decriptar Arquivo", NEON_GREEN, e -> {
-            String f = JOptionPane.showInputDialog(getInstance(), "arquivo.locked senha:", "Decrypt", JOptionPane.PLAIN_MESSAGE);
-            if (f != null && !f.isEmpty()) sendDirectCommand("decrypt " + f);
+            String[] options = {"Arquivo", "Pasta inteira"};
+            int choice = JOptionPane.showOptionDialog(getInstance(), "O que deseja descriptografar?", "Decriptar",
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
+            if (choice < 0) return;
+            String pathLabel = choice == 0 ? "Caminho do arquivo .locked:" : "Caminho da pasta:";
+            String path = JOptionPane.showInputDialog(getInstance(), pathLabel, "Decriptar - Caminho", JOptionPane.PLAIN_MESSAGE);
+            if (path == null || path.trim().isEmpty()) return;
+            String pass = JOptionPane.showInputDialog(getInstance(), "Senha de descriptografia:", "Decriptar - Senha", JOptionPane.PLAIN_MESSAGE);
+            if (pass == null || pass.trim().isEmpty()) return;
+            String cmd = choice == 0 ? "decrypt " + path.trim() + " " + pass.trim() : "decrypt folder " + path.trim() + " " + pass.trim();
+            sendDirectCommand(cmd);
         }));
         prankBtns.add(createAccentButton("Nota de Resgate", NEON_RED, e -> sendDirectCommand("encrypt ransom")));
         prankBtns.add(createAccentButton("Restaurar Pato", NEON_GREEN, e -> sendDirectCommand("duckhunt restore")));
