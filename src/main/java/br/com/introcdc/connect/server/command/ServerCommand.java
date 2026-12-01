@@ -28,7 +28,6 @@ public abstract class ServerCommand {
 
         String command = args[0].toLowerCase();
         String inputString = args.length == 1 ? "" : args[1];
-
         if (ServerCommandEnum.getCommandMap().containsKey(command)) {
             try {
                 ServerCommandEnum.getCommandMap().get(command).execute(command, inputString);
