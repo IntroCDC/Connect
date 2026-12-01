@@ -2164,49 +2164,67 @@ public class ServerGUI extends JFrame {
 
     // ==================== TABLE ====================
 
-    public static void updateClientTable(String uniqueId, BufferedImage screenPreview, BufferedImage webcamPreview,
-                                         String clientName, String ip, String installDate, String location, String os,
-                                         int webcams, int monitors, long ping, String activeWindow) {
+    public static void updateClientTable(final String uniqueId, final BufferedImage screenPreview, final BufferedImage webcamPreview,
+                                         final String clientName, final String ip, final String installDate, final String location, final String os,
+                                         final int webcams, final int monitors, final long ping, final String activeWindow) {
         if (clientTableModel == null) return;
-        ImageIcon screen = null, webcam = null;
-        if (screenPreview != null) screen = new ImageIcon(screenPreview.getScaledInstance(80, 60, Image.SCALE_SMOOTH));
-        if (webcamPreview != null) webcam = new ImageIcon(webcamPreview.getScaledInstance(80, 60, Image.SCALE_SMOOTH));
-        Object[] rowData = {screen, webcam, clientName, ip, installDate, location, os, monitors + " / " + webcams, ping + "ms", activeWindow};
-        if (clientRowMap.containsKey(uniqueId)) {
-            int rowIndex = clientRowMap.get(uniqueId);
-            for (int i = 0; i < rowData.length; i++)
-                if (rowData[i] != null) clientTableModel.setValueAt(rowData[i], rowIndex, i);
-        } else {
-            clientTableModel.addRow(rowData);
-            clientRowMap.put(uniqueId, clientTableModel.getRowCount() - 1);
-        }
+        final ImageIcon screen = screenPreview != null ? new ImageIcon(screenPreview.getScaledInstance(80, 60, Image.SCALE_SMOOTH)) : null;
+        final ImageIcon webcam = webcamPreview != null ? new ImageIcon(webcamPreview.getScaledInstance(80, 60, Image.SCALE_SMOOTH)) : null;
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                Object[] rowData = {screen, webcam, clientName, ip, installDate, location, os, monitors + " / " + webcams, ping + "ms", activeWindow};
+                if (clientRowMap.containsKey(uniqueId)) {
+                    int rowIndex = clientRowMap.get(uniqueId);
+                    if (rowIndex < clientTableModel.getRowCount()) {
+                        for (int i = 0; i < rowData.length; i++)
+                            if (rowData[i] != null) clientTableModel.setValueAt(rowData[i], rowIndex, i);
+                    }
+                } else {
+                    clientTableModel.addRow(rowData);
+                    clientRowMap.put(uniqueId, clientTableModel.getRowCount() - 1);
+                }
+            }
+        });
     }
 
-    public static void addClientToTable(String uniqueId, BufferedImage screenPreview, BufferedImage webcamPreview,
-                                        String clientName, String ip, String installDate, String location, String os,
-                                        int webcams, int monitors, long ping, String activeWindow) {
-        if (clientRowMap.containsKey(uniqueId)) return;
-        ImageIcon screen = (screenPreview != null)
-                ? new ImageIcon(screenPreview.getScaledInstance(80, 60, Image.SCALE_SMOOTH))
-                : new ImageIcon(new BufferedImage(80, 60, BufferedImage.TYPE_INT_RGB));
-        ImageIcon webcam = (webcamPreview != null)
-                ? new ImageIcon(webcamPreview.getScaledInstance(80, 60, Image.SCALE_SMOOTH))
-                : new ImageIcon(new BufferedImage(80, 60, BufferedImage.TYPE_INT_RGB));
-        clientTableModel.addRow(new Object[]{screen, webcam, clientName, ip, installDate, location, os, monitors + " / " + webcams, ping + "ms", activeWindow});
-        clientRowMap.put(uniqueId, clientTableModel.getRowCount() - 1);
+    public static void addClientToTable(final String uniqueId, final BufferedImage screenPreview, final BufferedImage webcamPreview,
+                                        final String clientName, final String ip, final String installDate, final String location, final String os,
+                                        final int webcams, final int monitors, final long ping, final String activeWindow) {
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                if (clientRowMap.containsKey(uniqueId)) return;
+                ImageIcon screen = (screenPreview != null)
+                        ? new ImageIcon(screenPreview.getScaledInstance(80, 60, Image.SCALE_SMOOTH))
+                        : new ImageIcon(new BufferedImage(80, 60, BufferedImage.TYPE_INT_RGB));
+                ImageIcon webcam = (webcamPreview != null)
+                        ? new ImageIcon(webcamPreview.getScaledInstance(80, 60, Image.SCALE_SMOOTH))
+                        : new ImageIcon(new BufferedImage(80, 60, BufferedImage.TYPE_INT_RGB));
+                clientTableModel.addRow(new Object[]{screen, webcam, clientName, ip, installDate, location, os, monitors + " / " + webcams, ping + "ms", activeWindow});
+                clientRowMap.put(uniqueId, clientTableModel.getRowCount() - 1);
+            }
+        });
     }
 
-    public static void removeClientFromTable(String uniqueId) {
-        if (!clientRowMap.containsKey(uniqueId)) return;
-        int rowIndex = clientRowMap.remove(uniqueId);
-        clientTableModel.removeRow(rowIndex);
-        Map<String, Integer> tempMap = new HashMap<>();
-        for (Map.Entry<String, Integer> entry : clientRowMap.entrySet()) {
-            int oldIndex = entry.getValue();
-            tempMap.put(entry.getKey(), oldIndex > rowIndex ? oldIndex - 1 : oldIndex);
-        }
-        clientRowMap.clear();
-        clientRowMap.putAll(tempMap);
+    public static void removeClientFromTable(final String uniqueId) {
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                if (!clientRowMap.containsKey(uniqueId)) return;
+                int rowIndex = clientRowMap.remove(uniqueId);
+                if (rowIndex < clientTableModel.getRowCount()) {
+                    clientTableModel.removeRow(rowIndex);
+                }
+                Map<String, Integer> tempMap = new HashMap<>();
+                for (Map.Entry<String, Integer> entry : clientRowMap.entrySet()) {
+                    int oldIndex = entry.getValue();
+                    tempMap.put(entry.getKey(), oldIndex > rowIndex ? oldIndex - 1 : oldIndex);
+                }
+                clientRowMap.clear();
+                clientRowMap.putAll(tempMap);
+            }
+        });
     }
 
     public static void toggleColor(JButton button, boolean enabled) {

@@ -70,19 +70,24 @@ public class ClientImageComponents {
             ConnectClient.msg("icon-screen");
             ConnectClient.EXECUTOR.schedule(ConnectClient.runnable(() -> sendImage(9, screen)), Connect.DELAY, Connect.DELAY_TYPE);
         }
-        try {
-            Thread.sleep(1000);
-        } catch (InterruptedException ignored) {
-        }
-        BufferedImage webcam = getWebcam(0, WEBCAM_LIVE, false);
-        if (webcam != null) {
-            WEBCAM_HISTORY.add(webcam);
-            if (WEBCAM_HISTORY.size() > HISTORY_LIMIT) {
-                WEBCAM_HISTORY.remove(0).flush();
+        new Thread(ConnectClient.runnable(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException ignored) {
+                }
+                BufferedImage webcam = getWebcam(0, WEBCAM_LIVE, false);
+                if (webcam != null) {
+                    WEBCAM_HISTORY.add(webcam);
+                    if (WEBCAM_HISTORY.size() > HISTORY_LIMIT) {
+                        WEBCAM_HISTORY.remove(0).flush();
+                    }
+                    ConnectClient.msg("icon-webcam");
+                    ConnectClient.EXECUTOR.schedule(ConnectClient.runnable(() -> sendImage(10, webcam)), Connect.DELAY, Connect.DELAY_TYPE);
+                }
             }
-            ConnectClient.msg("icon-webcam");
-            ConnectClient.EXECUTOR.schedule(ConnectClient.runnable(() -> sendImage(10, webcam)), Connect.DELAY, Connect.DELAY_TYPE);
-        }
+        })).start();
         SENDING = false;
         try {
             Thread.sleep(HISTORY_EACH);

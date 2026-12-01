@@ -45,7 +45,8 @@ public class ServerFileComponents {
         }
     }
 
-    public static void createFileNavigator(List<FileInfo> fileList, String title) {
+    public static void createFileNavigator(List<FileInfo> originalList, String title) {
+        final List<FileInfo> fileList = new ArrayList<>(originalList);
         fileList.sort(Comparator.comparing(FileInfo::isDirectory, Comparator.reverseOrder())
                 .thenComparing(FileInfo::getFileName, String.CASE_INSENSITIVE_ORDER));
         fileList.add(0, new FileInfo(true, "Voltar", "..", -1));
